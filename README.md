@@ -25,17 +25,19 @@ Your **heavy media files stay on your local drive** — only the lightweight tim
 
 ---
 
-## ✨ What's New in v0.4.0 (Redesign)
+## ✨ What's New in v0.5.0 (Material 3 Studio UI)
 
 ![Get Syncd Desktop App](assets/getsyncd-gui-example.png)
 
+* **Material 3 Design System (`@material/web`):** Official Material 3 buttons, filter chips, switches, sliders, ripples, linear progress bars, tonal surface elevation, and `28px` dialogs.
+* **Dark Studio & Light Studio Modes:** Instant top-bar theme switcher with calibrated dark charcoal surfaces for grading suites and daylight alabaster-slate surfaces for bright rooms.
 * **Hero Multi-Track Visual Timeline:** Inspect proportional before/after clips across video and audio tracks with interactive playhead scrubbing, zoom (`1×`–`4×`), and SMPTE timecode readout.
 * **Diff Overlay & Split Views:** Instantly toggle between **Diff Overlay** (`1`) with ghost blocks for deleted clips and **Split Before/After** (`2`).
-* **Live DaVinci Resolve Indicator:** Real-time connection badge (`● Resolve · Project`) displaying active project and timeline state.
+* **Live DaVinci Resolve Indicator:** Real-time connection badge displaying active project and timeline state.
 * **Interactive Cut Tree:** Visual multi-lane Git tree showing alternative cuts and branches with cubic Bézier fork curves.
 * **2-Step Safe Restore:** One-click rollback directly into DaVinci Resolve via the scripting API, with automatic safety backups and an offline fallback instructions drawer with a **Copy Path** button.
 * **Bidirectional Scrubber Sync:** Click any clip in the timeline canvas to scroll directly to its change row in *What Changed*, and vice-versa.
-* **Offline & Local-First:** Bundled Inter and JetBrains Mono typography with zero external font CDNs and full international Cyrillic support (e.g. `Виктор Музикално Видео`).
+* **Offline & Local-First:** Self-hosted Outfit and JetBrains Mono typography, Phosphor icons, and reduced-motion-aware transitions with zero external CDNs.
 
 ---
 
