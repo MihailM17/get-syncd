@@ -1,15 +1,292 @@
+/* ==========================================================================
+   Get Syncd - Material 3 Design System Tokens & Base Reset
+   Official @material/web token contract + Harmonized Studio Dark & Light Modes
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Material 3 Typography Reference */
+  --md-ref-typeface-brand: 'Outfit', system-ui, -apple-system, sans-serif;
+  --md-ref-typeface-plain: 'Outfit', system-ui, -apple-system, sans-serif;
+  --font-sans: var(--md-ref-typeface-plain);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Material 3 Color System - Dark Studio Palette (Seed: Cinema Amber #E59500) */
+  --md-sys-color-primary: #F2B84B;
+  --md-sys-color-on-primary: #2D1A00;
+  --md-sys-color-primary-container: #563800;
+  --md-sys-color-on-primary-container: #FFDEA8;
+
+  --md-sys-color-secondary: #C6C5D0;
+  --md-sys-color-on-secondary: #2A2C35;
+  --md-sys-color-secondary-container: #353842;
+  --md-sys-color-on-secondary-container: #E3E5EE;
+
+  --md-sys-color-tertiary: #78D5B2;
+  --md-sys-color-on-tertiary: #063828;
+  --md-sys-color-tertiary-container: #154535;
+  --md-sys-color-on-tertiary-container: #A6F2D4;
+
+  --md-sys-color-error: #F28B82;
+  --md-sys-color-on-error: #4D100D;
+  --md-sys-color-error-container: #681D19;
+  --md-sys-color-on-error-container: #FFDAD6;
+
+  /* Material 3 Tonal Surface Elevation Ladder (Warm-Neutral Charcoal) */
+  --md-sys-color-background: #111316;
+  --md-sys-color-surface: #111316;
+  --md-sys-color-surface-dim: #0D0E11;
+  --md-sys-color-surface-bright: #34373F;
+  --md-sys-color-surface-container-lowest: #0B0C0F;
+  --md-sys-color-surface-container-low: #17191E;
+  --md-sys-color-surface-container: #1C1F25;
+  --md-sys-color-surface-container-high: #242830;
+  --md-sys-color-surface-container-highest: #2E333D;
+
+  --md-sys-color-on-surface: #E7E8EE;
+  --md-sys-color-on-surface-variant: #A1A6B3;
+  --md-sys-color-outline: #747987;
+  --md-sys-color-outline-variant: #313540;
+
+  --md-sys-color-inverse-surface: #E7E8EE;
+  --md-sys-color-inverse-on-surface: #23262D;
+  --md-sys-color-inverse-primary: #895500;
+  --md-sys-color-shadow: #050608;
+  --md-sys-color-scrim: #08090C;
+
+  /* Harmonized NLE Diff Semantic Roles (Dark) */
+  --diff-added: #6DD4AA;
+  --diff-added-bg: rgba(109, 212, 170, 0.14);
+  --diff-added-border: rgba(109, 212, 170, 0.42);
+  --diff-added-text: #B8F5DB;
+
+  --diff-trimmed: #F2B84B;
+  --diff-trimmed-bg: rgba(242, 184, 75, 0.14);
+  --diff-trimmed-border: rgba(242, 184, 75, 0.45);
+  --diff-trimmed-text: #FFE4B0;
+
+  --diff-removed: #F28B82;
+  --diff-removed-bg: rgba(242, 139, 130, 0.11);
+  --diff-removed-border: rgba(242, 139, 130, 0.56);
+  --diff-removed-text: #FFC9C4;
+
+  --diff-modified: #7FB2F5;
+  --diff-modified-bg: rgba(127, 178, 245, 0.14);
+  --diff-modified-border: rgba(127, 178, 245, 0.44);
+  --diff-modified-text: #C9E0FF;
+
+  --diff-unchanged-bg: #272B34;
+  --diff-unchanged-border: rgba(231, 232, 238, 0.1);
+  --diff-unchanged-text: #B4B8C4;
+
+  /* Elevation Shadows Tinted to Dark Surface Hue */
+  --md-elev-1: 0 1px 3px rgba(5, 6, 8, 0.36), 0 1px 2px rgba(5, 6, 8, 0.28);
+  --md-elev-2: 0 4px 12px rgba(5, 6, 8, 0.44), 0 1px 3px rgba(5, 6, 8, 0.32);
+  --md-elev-3: 0 12px 32px rgba(5, 6, 8, 0.56), 0 2px 8px rgba(5, 6, 8, 0.36);
+
+  /* Material 3 Shape Scale (Strict Consistency Lock) */
+  --md-sys-shape-corner-extra-small: 6px;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-full: 9999px;
+
+  /* Material 3 Emphasized Motion Tokens */
+  --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --md-sys-motion-easing-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-sys-motion-easing-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --md-sys-motion-duration-short: 160ms;
+  --md-sys-motion-duration-medium: 260ms;
+  --md-sys-motion-duration-long: 400ms;
+
+  /* Systemic Z-Index Scale */
+  --z-base: 1;
+  --z-topbar: 20;
+  --z-popover: 40;
+  --z-modal: 60;
+  --z-tooltip: 80;
+  --z-snackbar: 100;
+
+  /* @material/web Desktop Studio Density Overrides */
+  --md-filled-button-container-height: 36px;
+  --md-filled-button-icon-size: 16px;
+  --md-filled-button-label-text-font: var(--font-sans);
+  --md-filled-button-label-text-weight: 600;
+  --md-filled-button-label-text-size: 13px;
+
+  --md-filled-tonal-button-container-height: 34px;
+  --md-filled-tonal-button-icon-size: 15px;
+  --md-filled-tonal-button-label-text-font: var(--font-sans);
+  --md-filled-tonal-button-label-text-weight: 500;
+  --md-filled-tonal-button-label-text-size: 12.5px;
+
+  --md-outlined-button-container-height: 34px;
+  --md-outlined-button-icon-size: 15px;
+  --md-outlined-button-label-text-font: var(--font-sans);
+  --md-outlined-button-label-text-weight: 500;
+  --md-outlined-button-label-text-size: 12.5px;
+
+  --md-text-button-container-height: 34px;
+  --md-text-button-icon-size: 15px;
+  --md-text-button-label-text-font: var(--font-sans);
+  --md-text-button-label-text-weight: 500;
+  --md-text-button-label-text-size: 12.5px;
+
+  --md-icon-button-state-layer-height: 34px;
+  --md-icon-button-state-layer-width: 34px;
+  --md-icon-button-icon-size: 18px;
+
+  --md-filter-chip-container-height: 30px;
+  --md-filter-chip-container-shape: var(--md-sys-shape-corner-small);
+  --md-filter-chip-label-text-font: var(--font-sans);
+  --md-filter-chip-label-text-size: 12px;
+  --md-filter-chip-label-text-weight: 500;
+
+  --md-switch-track-height: 24px;
+  --md-switch-track-width: 42px;
+  --md-switch-handle-height: 14px;
+  --md-switch-handle-width: 14px;
+  --md-switch-selected-handle-height: 18px;
+  --md-switch-selected-handle-width: 18px;
+  --md-switch-state-layer-size: 32px;
+
+  --md-slider-handle-height: 15px;
+  --md-slider-handle-width: 15px;
+  --md-slider-active-track-height: 4px;
+  --md-slider-inactive-track-height: 4px;
+  --md-slider-state-layer-size: 28px;
+
+  --md-linear-progress-track-height: 3px;
+  --md-linear-progress-active-indicator-height: 3px;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Material 3 Color System - Daylight Studio Palette (Cool-Neutral Alabaster + Deep Amber) */
+  --md-sys-color-primary: #8C5500;
+  --md-sys-color-on-primary: #FAFBFD;
+  --md-sys-color-primary-container: #FFDEA8;
+  --md-sys-color-on-primary-container: #2D1900;
+
+  --md-sys-color-secondary: #535866;
+  --md-sys-color-on-secondary: #FAFBFD;
+  --md-sys-color-secondary-container: #DCE1EC;
+  --md-sys-color-on-secondary-container: #1A1F2B;
+
+  --md-sys-color-tertiary: #196B4F;
+  --md-sys-color-on-tertiary: #FAFBFD;
+  --md-sys-color-tertiary-container: #B9F0D8;
+  --md-sys-color-on-tertiary-container: #04291C;
+
+  --md-sys-color-error: #B3261E;
+  --md-sys-color-on-error: #FAFBFD;
+  --md-sys-color-error-container: #F9DEDC;
+  --md-sys-color-on-error-container: #410E0B;
+
+  --md-sys-color-background: #F4F5F8;
+  --md-sys-color-surface: #F4F5F8;
+  --md-sys-color-surface-dim: #D8DCE4;
+  --md-sys-color-surface-bright: #FAFBFD;
+  --md-sys-color-surface-container-lowest: #FCFDFE;
+  --md-sys-color-surface-container-low: #EFF1F5;
+  --md-sys-color-surface-container: #E8EBF1;
+  --md-sys-color-surface-container-high: #E1E4EC;
+  --md-sys-color-surface-container-highest: #D8DCE6;
+
+  --md-sys-color-on-surface: #181A20;
+  --md-sys-color-on-surface-variant: #4E5361;
+  --md-sys-color-outline: #717686;
+  --md-sys-color-outline-variant: #C7CCD7;
+
+  --md-sys-color-inverse-surface: #252830;
+  --md-sys-color-inverse-on-surface: #F0F2F6;
+  --md-sys-color-inverse-primary: #F2B84B;
+  --md-sys-color-shadow: #181A20;
+  --md-sys-color-scrim: #12141A;
+
+  /* Harmonized NLE Diff Semantic Roles (Light) */
+  --diff-added: #196B4F;
+  --diff-added-bg: rgba(25, 107, 79, 0.12);
+  --diff-added-border: rgba(25, 107, 79, 0.36);
+  --diff-added-text: #0C4330;
+
+  --diff-trimmed: #8C5500;
+  --diff-trimmed-bg: rgba(140, 85, 0, 0.12);
+  --diff-trimmed-border: rgba(140, 85, 0, 0.38);
+  --diff-trimmed-text: #593500;
+
+  --diff-removed: #B3261E;
+  --diff-removed-bg: rgba(179, 38, 30, 0.1);
+  --diff-removed-border: rgba(179, 38, 30, 0.48);
+  --diff-removed-text: #7A1611;
+
+  --diff-modified: #255BA8;
+  --diff-modified-bg: rgba(37, 91, 168, 0.12);
+  --diff-modified-border: rgba(37, 91, 168, 0.38);
+  --diff-modified-text: #143A73;
+
+  --diff-unchanged-bg: #E2E5ED;
+  --diff-unchanged-border: rgba(24, 26, 32, 0.12);
+  --diff-unchanged-text: #3A3F4B;
+
+  /* Elevation Shadows Tinted to Cool Slate Hue (No Pure Black) */
+  --md-elev-1: 0 1px 3px rgba(24, 30, 48, 0.08), 0 1px 2px rgba(24, 30, 48, 0.05);
+  --md-elev-2: 0 4px 14px rgba(24, 30, 48, 0.11), 0 1px 3px rgba(24, 30, 48, 0.06);
+  --md-elev-3: 0 14px 36px rgba(24, 30, 48, 0.16), 0 3px 10px rgba(24, 30, 48, 0.08);
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
 }
 
 html, body, #root {
-  height: 100%;
+  height: 100dvh;
   width: 100%;
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #0D0E10;
-  color: #F4F4F5;
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+}
+
+button, input, textarea, select {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+/* Custom subtle scrollbars matching M3 surface tokens */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-full);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--md-sys-color-outline);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

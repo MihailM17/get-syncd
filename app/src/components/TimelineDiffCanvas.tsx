@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { motion } from 'motion/react'
+import { SplitVertical, Stack } from '@phosphor-icons/react'
 import type { VisualClip, VisualTracksData } from '../types'
 
 type Props = {
@@ -10,6 +12,7 @@ type Props = {
   playheadS: number
   onPlayheadChange: (s: number) => void
   onSelectClip: (changeId: number | null, startS: number) => void
+  isLoading?: boolean
 }
 
 function fmtTC(sec: number): string {
@@ -37,6 +40,7 @@ export default function TimelineDiffCanvas({
   playheadS,
   onPlayheadChange,
   onSelectClip,
+  isLoading = false,
 }: Props) {
   const [zoom, setZoom] = useState(1)
   const [showGhosts, setShowGhosts] = useState(true)
@@ -82,7 +86,9 @@ export default function TimelineDiffCanvas({
     const onMove = (e: MouseEvent) => {
       if (scrubbingRef.current) updateScrubFromEvent(e.clientX)
     }
-    const onUp = () => { scrubbingRef.current = false }
+    const onUp = () => {
+      scrubbingRef.current = false
+    }
     window.addEventListener('mousemove', onMove)
     window.addEventListener('mouseup', onUp)
     return () => {
@@ -90,6 +96,22 @@ export default function TimelineDiffCanvas({
       window.removeEventListener('mouseup', onUp)
     }
   }, [pxPerSec, durationS])
+
+  if (isLoading && (!data || tracks.length === 0)) {
+    return (
+      <div className="nle-card nle-skeleton-card" aria-busy="true" aria-label="Loading timeline diff">
+        <div className="nle-toolbar">
+          <div className="skeletonBlock sk-seg" />
+          <div className="skeletonBlock sk-tc" />
+        </div>
+        <div className="nle-skeleton-tracks">
+          <div className="skeletonBlock sk-track" />
+          <div className="skeletonBlock sk-track" />
+          <div className="skeletonBlock sk-track" />
+        </div>
+      </div>
+    )
+  }
 
   if (!data || tracks.length === 0) return null
 
@@ -112,12 +134,12 @@ export default function TimelineDiffCanvas({
         key={clip.id}
         className={`nle-clip st-${clip.status} ${isGhost ? 'is-ghost' : ''} ${isActive ? 'is-active' : ''} ${isDimmed ? 'is-dimmed' : ''}`}
         style={{ left: `${left}px`, width: `${width}px` }}
-        onClick={(e) => {
+        onClick={e => {
           e.stopPropagation()
           onSelectClip(clip.change_id, clip.start_s)
         }}
-        onMouseEnter={(e) => setHoverClip({ clip, track: trackName, x: e.clientX, y: e.clientY })}
-        onMouseMove={(e) => setHoverClip(prev => prev ? { ...prev, x: e.clientX, y: e.clientY } : null)}
+        onMouseEnter={e => setHoverClip({ clip, track: trackName, x: e.clientX, y: e.clientY })}
+        onMouseMove={e => setHoverClip(prev => (prev ? { ...prev, x: e.clientX, y: e.clientY } : null))}
         onMouseLeave={() => setHoverClip(null)}
       >
         {hasHeadTrim && <span className="nle-trim-edge left" />}
@@ -129,7 +151,7 @@ export default function TimelineDiffCanvas({
 
   const renderTrackStack = (side: 'overlay' | 'before' | 'after') => (
     <div className="nle-stack">
-      {tracks.map((tr) => (
+      {tracks.map(tr => (
         <div key={`${side}-${tr.kind}-${tr.name}`} className={`nle-lane-row kind-${tr.kind}`}>
           {side === 'before' && tr.before.map(c => renderClip(c, tr.name))}
           {side === 'after' && tr.after.map(c => renderClip(c, tr.name))}
@@ -147,26 +169,71 @@ export default function TimelineDiffCanvas({
   const playheadX = Math.max(0, Math.min(innerW, playheadS * pxPerSec))
 
   return (
-    <div className="nle-card">
+    <motion.section
+      className="nle-card"
+      aria-label="Visual multi-track timeline diff"
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: [0.05, 0.7, 0.1, 1] }}
+    >
       <div className="nle-toolbar">
-        <div className="nle-seg">
-          <button type="button" className={mode === 'overlay' ? 'active' : ''} onClick={() => onModeChange('overlay')}>
-            Diff Overlay
+        {/* Material 3 Segmented Button */}
+        <div className="nle-seg" role="group" aria-label="Timeline view mode">
+          <button
+            type="button"
+            className={mode === 'overlay' ? 'active' : ''}
+            onClick={() => onModeChange('overlay')}
+          >
+            <md-ripple />
+            <Stack size={14} />
+            <span>Diff Overlay</span>
           </button>
-          <button type="button" className={mode === 'split' ? 'active' : ''} onClick={() => onModeChange('split')}>
-            Split Before / After
+          <button
+            type="button"
+            className={mode === 'split' ? 'active' : ''}
+            onClick={() => onModeChange('split')}
+          >
+            <md-ripple />
+            <SplitVertical size={14} />
+            <span>Split Before / After</span>
           </button>
         </div>
 
         <label className="nle-ghost-toggle">
-          <input type="checkbox" checked={showGhosts} onChange={(e) => setShowGhosts(e.target.checked)} />
+          <md-switch
+            selected={showGhosts}
+            aria-label="Toggle removed clip ghosts"
+            onInput={e => {
+              const target = e.currentTarget as unknown as { selected: boolean }
+              setShowGhosts(Boolean(target.selected))
+            }}
+            onChange={e => {
+              const target = e.currentTarget as unknown as { selected: boolean }
+              setShowGhosts(Boolean(target.selected))
+            }}
+          />
           <span>Removed ghosts</span>
         </label>
 
         <div className="nle-zoom">
-          <span>Zoom</span>
-          <input type="range" min={1} max={4} step={0.25} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
-          <span className="nle-zoom-val">{zoom.toFixed(1)}×</span>
+          <span className="nle-zoom-label">Zoom</span>
+          <md-slider
+            class="nle-m3-slider"
+            min={1}
+            max={4}
+            step={0.25}
+            value={zoom}
+            aria-label="Timeline zoom"
+            onInput={e => {
+              const target = e.currentTarget as unknown as { value?: number }
+              if (typeof target.value === 'number') setZoom(target.value)
+            }}
+            onChange={e => {
+              const target = e.currentTarget as unknown as { value?: number }
+              if (typeof target.value === 'number') setZoom(target.value)
+            }}
+          />
+          <span className="nle-zoom-val">{zoom.toFixed(1)}x</span>
         </div>
 
         <div className="nle-tc-readout" title="Current scrubber position">
@@ -205,7 +272,7 @@ export default function TimelineDiffCanvas({
           <div className="nle-canvas" style={{ width: `${innerW}px` }}>
             <div
               className="nle-ruler"
-              onMouseDown={(e) => {
+              onMouseDown={e => {
                 scrubbingRef.current = true
                 updateScrubFromEvent(e.clientX)
               }}
@@ -241,7 +308,7 @@ export default function TimelineDiffCanvas({
         <span><i className="nle-sw t" /> Trimmed</span>
         <span><i className="nle-sw r" /> Removed</span>
         <span><i className="nle-sw m" /> Moved / Modified</span>
-        <span className="nle-hint">Drag ruler to scrub • 1/2 Overlay/Split • J/K Next/Prev change</span>
+        <span className="nle-hint">Drag ruler to scrub / 1, 2 View / J, K Next &amp; Prev</span>
       </div>
 
       {hoverClip && (
@@ -254,12 +321,12 @@ export default function TimelineDiffCanvas({
         >
           <div className="nle-tt-title">{hoverClip.clip.name}</div>
           <div className="nle-tt-meta">
-            {hoverClip.track} • {fmtTC(hoverClip.clip.start_s)} ({hoverClip.clip.duration_s.toFixed(2)}s)
+            {hoverClip.track} / {fmtTC(hoverClip.clip.start_s)} ({hoverClip.clip.duration_s.toFixed(2)}s)
           </div>
           {hoverClip.clip.source && <div className="nle-tt-meta">{hoverClip.clip.source}</div>}
           {hoverClip.clip.detail && <div className="nle-tt-detail">{hoverClip.clip.detail}</div>}
         </div>
       )}
-    </div>
+    </motion.section>
   )
 }

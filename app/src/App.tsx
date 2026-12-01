@@ -1,4 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, MotionConfig, motion } from 'motion/react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle,
+  ClockCounterClockwise,
+  FolderOpen,
+  IconContext,
+  Info,
+  WarningCircle,
+} from '@phosphor-icons/react'
 import TopBar from './components/TopBar'
 import HistorySidebar from './components/HistorySidebar'
 import TimelineDiffCanvas from './components/TimelineDiffCanvas'
@@ -8,7 +19,7 @@ import Modals from './components/Modals'
 import type { Diff, Graph, ResolveCurrent, Status, TimelineInfo, Version } from './types'
 
 let API = 'http://127.0.0.1:5174'
-// Probes API_PORT_START/COUNT (5174–5183) to attach to freshest healthy server
+// Probes API_PORT_START/COUNT (5174-5183) to attach to freshest healthy server
 const API_PORTS = Array.from({ length: 10 }, (_, i) => 5174 + i)
 async function resolveApiBase(): Promise<string> {
   const probes = API_PORTS.map(port => (async () => {
@@ -17,7 +28,7 @@ async function resolveApiBase(): Promise<string> {
     try {
       const r = await fetch(`http://127.0.0.1:${port}/health`, { signal: ctl.signal })
       if (!r.ok) return null
-      const d = await r.json() as { ok?: boolean; started?: number }
+      const d = (await r.json()) as { ok?: boolean; started?: number }
       if (!d?.ok) return null
       return { port, started: Number(d.started) || 0 }
     } catch {
@@ -26,13 +37,31 @@ async function resolveApiBase(): Promise<string> {
       window.clearTimeout(t)
     }
   })())
-  const found = (await Promise.all(probes)).filter(Boolean).sort((a, b) => b!.started - a!.started)[0]
+  const found = (await Promise.all(probes))
+    .filter(Boolean)
+    .sort((a, b) => b!.started - a!.started)[0]
   return found ? `http://127.0.0.1:${found.port}` : API
 }
 
 const POLL_MS = 10000
+const THEME_KEY = 'get-syncd-theme'
 
 export default function App() {
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      const saved = window.localStorage.getItem(THEME_KEY)
+      if (saved === 'light' || saved === 'dark') return saved
+    } catch {}
+    return 'dark'
+  })
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try {
+      window.localStorage.setItem(THEME_KEY, theme)
+    } catch {}
+  }, [theme])
+
   const [defaultRepo, setDefaultRepo] = useState('')
   const [repoReady, setRepoReady] = useState(false)
   const [repo, setRepo] = useState('')
@@ -40,6 +69,7 @@ export default function App() {
   const [log, setLog] = useState<Version[]>([])
   const [selected, setSelected] = useState<Version | null>(null)
   const [diff, setDiff] = useState<Diff | null>(null)
+  const [isLoadingDiff, setIsLoadingDiff] = useState(false)
   const [note, setNote] = useState('')
   const [showSave, setShowSave] = useState(false)
   const [showSetup, setShowSetup] = useState(false)
@@ -65,7 +95,6 @@ export default function App() {
   const [showRestore, setShowRestore] = useState<Version | null>(null)
   const [showDelete, setShowDelete] = useState<Version | null>(null)
 
-  // Calibrated Redesign States
   const [resolveCurrent, setResolveCurrent] = useState<ResolveCurrent | null>(null)
   const [compareBase, setCompareBase] = useState<string>('prev')
   const [diffMode, setDiffMode] = useState<'overlay' | 'split'>('overlay')
@@ -88,7 +117,7 @@ export default function App() {
   const showToast = (msg: string, type: 'success' | 'error' | 'info' = 'success') => {
     setToast({ msg, type })
     if (toastTimer.current) window.clearTimeout(toastTimer.current)
-    toastTimer.current = window.setTimeout(() => setToast(null), 2600)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2800)
   }
 
   const showInfo = (title: string, body: string, toastType: 'success' | 'error' | 'info' = 'info') => {
@@ -98,7 +127,7 @@ export default function App() {
 
   const copyText = (text: string, label: string) => {
     navigator.clipboard.writeText(text).then(
-      () => showToast(`Copied ${label} to clipboard ✓`),
+      () => showToast(`Copied ${label} to clipboard`),
       () => showToast(`Could not copy ${label}`, 'error'),
     )
   }
@@ -107,7 +136,9 @@ export default function App() {
   const playSound = (type: 'click' | 'success' | 'delete' | 'pop' = 'click') => {
     try {
       if (!audioCtx.current) {
-        const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+        const AC =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
         audioCtx.current = new AC()
       }
       const ctx = audioCtx.current
@@ -134,7 +165,7 @@ export default function App() {
         o.frequency.value = 380
         g.gain.setValueAtTime(0.14, n)
         o.frequency.exponentialRampToValueAtTime(180, n + 0.18)
-        g.gain.exponentialRampToValueAtTime(0.01, n + 0.20)
+        g.gain.exponentialRampToValueAtTime(0.01, n + 0.2)
         o.start(n)
         o.stop(n + 0.21)
       } else {
@@ -189,15 +220,18 @@ export default function App() {
         parts.push(parts.length ? r[0].toLowerCase() + r.slice(1) : r)
       }
       if (parts.length) return parts.join('; ')
-      return `Tracks changed — now ${newNames.length} tracks (was ${oldNames.length} tracks)`
+      return `Tracks changed: now ${newNames.length} tracks (was ${oldNames.length} tracks)`
     }
     const countMatch = w.match(/old\s*(\d+)V\/(\d+)A,\s*new\s*(\d+)V\/(\d+)A/)
     if (countMatch) {
       const [, ov, oa, nv, na] = countMatch.map(Number)
       const p = (num: number, k: string) => `${num} ${k}${num === 1 ? '' : 's'}`
-      return `Now ${p(nv, 'video track')} + ${p(na, 'audio track')} (was ${p(ov, 'video track')} + ${p(oa, 'audio track')}) — only the main track is compared, check the others manually`
+      return `Now ${p(nv, 'video track')} + ${p(na, 'audio track')} (was ${p(ov, 'video track')} + ${p(oa, 'audio track')}). Only the main track is compared; review the others manually.`
     }
-    return w.replace(/Track list changed:/, 'Tracks changed:').replace(/auto-merge not safe/, 'check the others manually').replace(/\[|\]|'/g, '')
+    return w
+      .replace(/Track list changed:/, 'Tracks changed:')
+      .replace(/auto-merge not safe/, 'review the others manually')
+      .replace(/\[|\]|'/g, '')
   }
 
   const timelineExplicitlySetRef = useRef(false)
@@ -266,16 +300,16 @@ export default function App() {
         const hint = r.folders?.length ? `Existing projects: ${r.folders.map(f => f.name).join(', ')}` : ''
         showInfo(
           'Resolve not running',
-          `${r.error || 'Resolve not running'}${hint ? '\n\n' + hint : ''}\n\nYou can still Create Project manually.`,
+          `${r.error || 'Resolve not running'}${hint ? '\n\n' + hint : ''}\n\nYou can still create a project manually.`,
           'error',
         )
         return
       }
       playSound('success')
-      showToast(r.created?.length ? `Created ${r.created.join(', ')}` : 'Scanned Resolve ✓', 'success')
+      showToast(r.created?.length ? `Created ${r.created.join(', ')}` : 'Scanned Resolve library', 'success')
       if (r.created?.length) showInfo('Projects created', `Created folders for: ${r.created.join(', ')}`, 'success')
       else if (!r.projects?.length) {
-        showInfo('No Resolve projects', 'No Resolve projects found — open a project in Resolve first.', 'info')
+        showInfo('No Resolve projects', 'No Resolve projects found. Open a project in Resolve first.', 'info')
       }
     } catch (e) {
       showInfo('Scan failed', e instanceof Error ? e.message : 'Scan failed', 'error')
@@ -285,16 +319,16 @@ export default function App() {
   const syncFromResolve = async () => {
     playSound('click')
     try {
-      const r = (await fetch(`${API}/api/resolve/sync?repo=${encodeURIComponent(repoRef.current)}`, { method: 'POST' }).then(
-        x => x.json(),
-      )) as { ok?: boolean; error?: string; timelines?: string[]; resolve_project?: string }
+      const r = (await fetch(`${API}/api/resolve/sync?repo=${encodeURIComponent(repoRef.current)}`, {
+        method: 'POST',
+      }).then(x => x.json())) as { ok?: boolean; error?: string; timelines?: string[]; resolve_project?: string }
       if (!r.ok) {
         playSound('pop')
-        showInfo('Sync from Resolve', r.error || 'Sync failed — open the matching project in Resolve first.', 'error')
+        showInfo('Sync from Resolve', r.error || 'Sync failed. Open the matching project in Resolve first.', 'error')
         return
       }
       playSound('success')
-      showToast(`Synced timelines from Resolve ✓ (${r.timelines?.length || 0})`, 'success')
+      showToast(`Synced ${r.timelines?.length || 0} timelines from Resolve`, 'success')
       refresh()
     } catch (e) {
       showInfo('Sync failed', e instanceof Error ? e.message : 'Sync failed', 'error')
@@ -472,21 +506,26 @@ export default function App() {
 
     const tl = activeTimeline ? `&timeline=${encodeURIComponent(activeTimeline)}` : ''
     setDiffError(false)
+    setIsLoadingDiff(true)
     setActiveChangeId(null)
     setPlayheadS(0)
 
     api(`/api/diff?a=${a}&b=${selected.hash}${tl}`, undefined, undefined, ctl.signal)
-      .then(d => setDiff(d as Diff))
+      .then(d => {
+        setDiff(d as Diff)
+        setIsLoadingDiff(false)
+      })
       .catch(e => {
         if ((e as Error)?.name !== 'AbortError') {
           setDiff(null)
           setDiffError(true)
+          setIsLoadingDiff(false)
         }
       })
     return () => ctl.abort()
   }, [selected, compareBase, log.length, activeTimeline])
 
-  // Keyboard Shortcuts (⌘S, J/K, 1/2, ↑/↓, Escape)
+  // Keyboard Shortcuts (Cmd+S, J/K, 1/2, Up/Down, Escape)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -547,7 +586,7 @@ export default function App() {
   const doSave = async () => {
     playSound('click')
     setSyncStep('Preparing project...')
-    await new Promise(r => setTimeout(r, 300))
+    await new Promise(r => setTimeout(r, 250))
     setSyncStep('Exporting timeline from Resolve...')
     try {
       const exp = await fetch(`${API}/api/export`, {
@@ -557,15 +596,15 @@ export default function App() {
       }).then(r => r.json())
       if (exp.ok) {
         playSound('pop')
-        showToast(`Exported ${exp.timeline || 'timeline'} ✓`, 'success')
-        setSyncStep(`Exported ✓ — ${exp.message}`)
-        await new Promise(r => setTimeout(r, 300))
+        showToast(`Exported ${exp.timeline || 'timeline'}`, 'success')
+        setSyncStep(`Exported: ${exp.message}`)
+        await new Promise(r => setTimeout(r, 250))
       } else {
         console.warn('Export failed:', exp.error)
         playSound('pop')
-        setSyncStep('Export failed — try manual File → Export Timeline → OpenTimelineIO...')
-        showToast('Auto-export failed — use manual export', 'info')
-        await new Promise(r => setTimeout(r, 600))
+        setSyncStep('Auto-export failed. Use File > Export Timeline > OpenTimelineIO.')
+        showToast('Auto-export unavailable; use manual OTIO export', 'info')
+        await new Promise(r => setTimeout(r, 500))
       }
     } catch (e) {
       console.warn('Export call failed', e)
@@ -581,8 +620,8 @@ export default function App() {
           : 'timeline.otio'
       showInfo(
         'No changes to save',
-        `Edit in Resolve, export to ${wantFile} inside the project folder, then Save again.` +
-          (st.notice ? `\n\n⚠ ${st.notice}` : ''),
+        `Edit in Resolve, export to ${wantFile} inside the project folder, then save again.` +
+          (st.notice ? `\n\nNote: ${st.notice}` : ''),
         'info',
       )
       setSyncStep(null)
@@ -602,14 +641,14 @@ export default function App() {
       return
     }
 
-    const tlMsg = res.timeline ? ` · ${res.timeline}` : ''
-    setSyncStep('Syncing with Git...')
+    const tlMsg = res.timeline ? ` (${res.timeline})` : ''
+    setSyncStep('Committing to Git...')
     playSound('success')
-    showToast(`Saved ${res.short}${tlMsg} ✓`, 'success')
+    showToast(`Saved ${res.short}${tlMsg}`, 'success')
     setNote('')
     setShowSave(false)
     await refresh()
-    setTimeout(() => setSyncStep(null), 1000)
+    setTimeout(() => setSyncStep(null), 900)
   }
 
   const confirmRestore = async () => {
@@ -637,8 +676,8 @@ export default function App() {
       }
 
       playSound('success')
-      showToast(`Restored to ${v.short} ✓`, 'success')
-      setSyncStep(`Restored to ${v.short} ✓`)
+      showToast(`Restored to ${v.short}`, 'success')
+      setSyncStep(`Restored to ${v.short}`)
       setRestoreResult({
         ok: true,
         auto_import: res.auto_import,
@@ -646,7 +685,7 @@ export default function App() {
         filePath: res.file || res.out || `${repo}/timeline.otio`,
       })
       refresh()
-      setTimeout(() => setSyncStep(null), 1200)
+      setTimeout(() => setSyncStep(null), 1100)
     } catch (e) {
       showInfo('Restore failed', e instanceof Error ? e.message : 'Restore call failed', 'error')
       setSyncStep(null)
@@ -672,10 +711,10 @@ export default function App() {
     }
     playSound('delete')
     showToast(`Deleted ${v.short}`, 'success')
-    setSyncStep(`Deleted ${v.short} ✓`)
+    setSyncStep(`Deleted ${v.short}`)
     if (selected?.hash === v.hash) setSelected(null)
     refresh()
-    setTimeout(() => setSyncStep(null), 1000)
+    setTimeout(() => setSyncStep(null), 900)
   }
 
   const doSync = async () => {
@@ -685,7 +724,7 @@ export default function App() {
     try {
       const s = (await api('/api/status')) as Status
       if (!s.is_repo) {
-        showInfo('No project yet', 'Create Project first', 'info')
+        showInfo('No project yet', 'Create a project first.', 'info')
         setSyncStep(null)
         setIsSyncing(false)
         return
@@ -704,10 +743,10 @@ export default function App() {
         return
       }
       playSound('success')
-      showToast('Pushed to GitHub ✓', 'success')
-      setSyncStep('Pushed ✓')
+      showToast('Pushed to GitHub', 'success')
+      setSyncStep('Pushed to GitHub')
       refresh()
-      setTimeout(() => setSyncStep(null), 1000)
+      setTimeout(() => setSyncStep(null), 900)
     } catch (e: unknown) {
       showInfo('Push failed', (e as Error).message || 'Push failed', 'error')
       setSyncStep(null)
@@ -755,9 +794,9 @@ export default function App() {
       return
     }
     playSound('success')
-    showToast(`Switched to cut ${trimmed} ✓`, 'success')
+    showToast(`Switched to cut ${trimmed}`, 'success')
     refresh()
-    setTimeout(() => setSyncStep(null), 1000)
+    setTimeout(() => setSyncStep(null), 900)
   }
 
   const createBranch = async () => {
@@ -778,10 +817,10 @@ export default function App() {
       return
     }
     playSound('success')
-    showToast(`Created cut ${trimmed} ✓`, 'success')
+    showToast(`Created cut ${trimmed}`, 'success')
     setNewBranch('')
     refresh()
-    setTimeout(() => setSyncStep(null), 1000)
+    setTimeout(() => setSyncStep(null), 900)
   }
 
   const confirmDeleteBranch = async (b: string) => {
@@ -825,258 +864,329 @@ export default function App() {
     refresh()
   }
 
-  if (repoReady && projectsLoaded && projects.length === 0 && !wizardDismissed) {
-    return (
-      <FirstRunWizard
-        defaultRepo={defaultRepo}
-        api={api}
-        notify={showInfo}
-        click={playSound}
-        onDismiss={() => setWizardDismissed(true)}
-        onDone={path => {
-          setRepo(path)
-          setFolder(path)
-          setShowSetup(false)
-          setWizardDismissed(true)
-          refreshProjects()
-          refresh()
-        }}
-      />
-    )
-  }
+  const appBody = (() => {
+    if (repoReady && projectsLoaded && projects.length === 0 && !wizardDismissed) {
+      return (
+        <FirstRunWizard
+          defaultRepo={defaultRepo}
+          api={api}
+          notify={showInfo}
+          click={playSound}
+          onDismiss={() => setWizardDismissed(true)}
+          onDone={path => {
+            setRepo(path)
+            setFolder(path)
+            setShowSetup(false)
+            setWizardDismissed(true)
+            refreshProjects()
+            refresh()
+          }}
+        />
+      )
+    }
 
-  if (showSetup) {
+    if (showSetup) {
+      return (
+        <main className="setup">
+          <div className="setupBrand">
+            <img src="/getsyncd-icon.png" alt="Get Syncd" className="setupLogo" />
+            <h1>Create Project</h1>
+          </div>
+          <div className="setupCard">
+            <div className="formFieldGroup">
+              <label htmlFor="setup-folder-input" className="formFieldLabel">
+                Project folder
+              </label>
+              <div className="inlineFieldRow">
+                <input
+                  id="setup-folder-input"
+                  className="m3Input"
+                  value={folder}
+                  onChange={e => setFolder(e.target.value)}
+                  placeholder="~/GetSyncd"
+                />
+                <md-outlined-button onClick={() => setFolder(defaultRepo)}>Default</md-outlined-button>
+              </div>
+            </div>
+
+            <div className="detect">
+              <div>
+                Target: <strong>{folder || defaultRepo}</strong>
+              </div>
+              <div>
+                Media: <strong>stays local, never uploaded</strong>
+              </div>
+              <div>
+                Timelines: <strong>Git-versioned OpenTimelineIO</strong>
+              </div>
+              <p className="muted">
+                Get Syncd versions the timeline structure while keeping all video and audio files local.
+              </p>
+            </div>
+
+            <div className="setupActions">
+              <md-filled-button class="fullWidthBtn" onClick={doCreate}>
+                <FolderOpen size={16} slot="icon" />
+                Create Project
+              </md-filled-button>
+            </div>
+          </div>
+        </main>
+      )
+    }
+
     return (
-      <div className="setup">
-        <h1>Create Project</h1>
-        <div className="card">
-          <label>Project folder:</label>
-          <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-            <input value={folder} onChange={e => setFolder(e.target.value)} placeholder="~/GetSyncd" />
-            <button type="button" className="ghost" onClick={() => setFolder(defaultRepo)}>
-              Default
-            </button>
+      <div className="app">
+        {/* Material 3 Two-Tier Application Chrome */}
+        <TopBar
+          status={status}
+          resolveCurrent={resolveCurrent}
+          projects={projects}
+          currentRepo={repo}
+          activeTimeline={activeTimeline}
+          onSelectProject={path => {
+            setRepo(path)
+            setSelected(null)
+            setActiveTimeline(null)
+            timelineExplicitlySetRef.current = false
+            playSound('click')
+          }}
+          onScanResolve={scanResolve}
+          onSyncResolve={syncFromResolve}
+          onSave={() => {
+            setShowSave(true)
+            playSound('click')
+          }}
+          onSyncGit={doSync}
+          isSyncing={isSyncing}
+          isBusy={Boolean(syncStep) || isSyncing}
+          onSwitchBranch={switchBranch}
+          onToggleLeftSidebar={() => setLeftSidebarOpen(prev => !prev)}
+          onToggleRightSidebar={() => setRightSidebarOpen(prev => !prev)}
+          leftSidebarOpen={leftSidebarOpen}
+          rightSidebarOpen={rightSidebarOpen}
+          resolvePopoverOpen={resolvePopoverOpen}
+          setResolvePopoverOpen={setResolvePopoverOpen}
+          theme={theme}
+          onToggleTheme={() => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'))}
+        />
+
+        {/* Contextual Material 3 Status Banners */}
+        {syncStep && (
+          <div className="syncbar info">
+            <Info size={14} weight="duotone" />
+            <span>{syncStep}</span>
           </div>
-          <div className="detect">
-            <div>Target: <b>{folder || defaultRepo}</b></div>
-            <div>Media: <b>stays local, never uploaded</b></div>
-            <div>Timelines: <b>Git-versioned OpenTimelineIO</b></div>
-            <p className="muted" style={{ marginTop: 8 }}>
-              Get Syncd versions the timeline structure while keeping all video and audio files local.
-            </p>
+        )}
+        {status?.notice && (
+          <div className="syncbar warn">
+            <WarningCircle size={14} weight="duotone" />
+            <span>{status.notice}</span>
           </div>
-          <button type="button" className="saveSnapshotBtn" style={{ width: '100%', justifyContent: 'center' }} onClick={doCreate}>
-            Create Project
-          </button>
+        )}
+        {apiDown && (
+          <div className="syncbar warn">
+            <WarningCircle size={14} weight="duotone" />
+            <span>Cannot reach the helper service. Verify Get Syncd is running. Retrying...</span>
+          </div>
+        )}
+
+        <div className="main">
+          {/* Left Navigation Drawer: Timelines & Snapshots */}
+          {leftSidebarOpen && (
+            <HistorySidebar
+              timelines={timelines}
+              activeTimeline={activeTimeline}
+              onSelectTimeline={tlName => {
+                setActiveTimeline(tlName)
+                timelineExplicitlySetRef.current = true
+                playSound('click')
+              }}
+              log={log}
+              selected={selected}
+              onSelectVersion={v => {
+                setSelected(v)
+                playSound('click')
+              }}
+              onCompareVersion={hash => {
+                setCompareBase(hash)
+                playSound('click')
+              }}
+              compareBase={compareBase}
+              onDeleteVersion={v => setShowDelete(v)}
+              searchQuery={searchQuery}
+              setSearchQuery={setSearchQuery}
+            />
+          )}
+
+          {/* Center Canvas: Hero Timeline Diff & Plain-English Inspector */}
+          <main className="detail">
+            <div className="detailInner">
+              {selected ? (
+                <>
+                  <TimelineDiffCanvas
+                    data={diff?.visual_tracks}
+                    mode={diffMode}
+                    onModeChange={setDiffMode}
+                    diffFilter={diffFilter}
+                    activeChangeId={activeChangeId}
+                    playheadS={playheadS}
+                    onPlayheadChange={setPlayheadS}
+                    isLoading={isLoadingDiff}
+                    onSelectClip={(cid, startS) => {
+                      setPlayheadS(startS)
+                      setActiveChangeId(cid)
+                      if (cid !== null) {
+                        document
+                          .querySelector(`[data-change-ids~="${cid}"]`)
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+                      }
+                    }}
+                  />
+
+                  <ChangesInspector
+                    diff={diff}
+                    selected={selected}
+                    log={log}
+                    compareBase={compareBase}
+                    onCompareBaseChange={setCompareBase}
+                    diffFilter={diffFilter}
+                    onDiffFilterChange={setDiffFilter}
+                    activeChangeId={activeChangeId}
+                    onSelectChange={(cid, tcS) => {
+                      setActiveChangeId(cid)
+                      if (tcS != null) setPlayheadS(tcS)
+                    }}
+                    onPrevChange={() => {
+                      const flat = (diff?.sections || []).flatMap(s => s.entries)
+                      if (!flat.length) return
+                      const cur = flat.findIndex(en => en.change_id === activeChangeId)
+                      const next = cur <= 0 ? flat.length - 1 : cur - 1
+                      const target = flat[next]
+                      if (target.change_id != null) setActiveChangeId(target.change_id)
+                      if (target.timecode_s != null) setPlayheadS(target.timecode_s)
+                    }}
+                    onNextChange={() => {
+                      const flat = (diff?.sections || []).flatMap(s => s.entries)
+                      if (!flat.length) return
+                      const cur = flat.findIndex(en => en.change_id === activeChangeId)
+                      const next = cur < 0 || cur >= flat.length - 1 ? 0 : cur + 1
+                      const target = flat[next]
+                      if (target.change_id != null) setActiveChangeId(target.change_id)
+                      if (target.timecode_s != null) setPlayheadS(target.timecode_s)
+                    }}
+                    onRestore={() => setShowRestore(selected)}
+                    onBranchFromHere={switchBranch}
+                    collapsedTracks={collapsedTracks}
+                    onToggleTrackCollapse={key =>
+                      setCollapsedTracks(prev => ({ ...prev, [key]: !prev[key] }))
+                    }
+                    humanizeWarning={humanizeWarning}
+                    diffError={diffError}
+                    isLoading={isLoadingDiff}
+                  />
+                </>
+              ) : (
+                <div className="inspectorEmptyState">
+                  <ClockCounterClockwise size={30} weight="duotone" className="emptyStateIcon" />
+                  <p className="emptyStateTitle">Ready to inspect cuts</p>
+                  <p className="muted">Select a snapshot on the left or press Cmd+S to capture a new cut.</p>
+                </div>
+              )}
+            </div>
+          </main>
+
+          {/* Right Side Sheet: Multi-Lane Cut Tree & GitHub Remote */}
+          {rightSidebarOpen && (
+            <CutTreeRail
+              graph={graph}
+              log={log}
+              status={status}
+              selected={selected}
+              activeTimeline={activeTimeline}
+              onSelectVersion={v => {
+                setSelected(v)
+                playSound('click')
+              }}
+              onOpenNewBranch={switchBranch}
+              onSyncRemote={doSync}
+            />
+          )}
         </div>
+
+        {/* Material 3 Dialogs */}
+        <Modals
+          showSave={showSave}
+          onCloseSave={() => setShowSave(false)}
+          note={note}
+          setNote={setNote}
+          onConfirmSave={doSave}
+          repo={repo}
+          activeTimeline={activeTimeline}
+          showRestore={showRestore}
+          onCloseRestore={() => setShowRestore(null)}
+          onConfirmRestore={confirmRestore}
+          restoreResult={restoreResult}
+          onResetRestoreResult={() => setRestoreResult(null)}
+          showDelete={showDelete}
+          onCloseDelete={() => setShowDelete(null)}
+          onConfirmDelete={confirmDelete}
+          showBranch={showBranch}
+          onCloseBranch={() => setShowBranch(false)}
+          status={status}
+          branchInput={branchInput}
+          setBranchInput={setBranchInput}
+          onConfirmSwitchBranch={confirmSwitchBranch}
+          newBranch={newBranch}
+          setNewBranch={setNewBranch}
+          onCreateBranch={createBranch}
+          showDeleteBranch={showDeleteBranch}
+          onCloseDeleteBranch={() => setShowDeleteBranch(null)}
+          onConfirmDeleteBranch={confirmDeleteBranch}
+          pendingForceDelete={pendingForceDelete}
+          onClosePendingForceDelete={() => setPendingForceDelete(null)}
+          onConfirmForceDeleteBranch={confirmForceDeleteBranch}
+          showTimelinePicker={showTimelinePicker}
+          onCloseTimelinePicker={() => setShowTimelinePicker(false)}
+          timelines={timelines}
+          onSelectTimelineFromPicker={t => {
+            setActiveTimeline(t)
+            timelineExplicitlySetRef.current = true
+            setShowTimelinePicker(false)
+            playSound('click')
+          }}
+          infoModal={infoModal}
+          onCloseInfoModal={() => setInfoModal(null)}
+          onCopyText={copyText}
+        />
+
+        {/* Material 3 Snackbar */}
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              className={`snackbar ${toast.type}`}
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: 14, x: '-50%' }}
+              animate={{ opacity: 1, y: 0, x: '-50%' }}
+              exit={{ opacity: 0, y: 10, x: '-50%' }}
+              transition={{ duration: 0.2, ease: [0.05, 0.7, 0.1, 1] }}
+            >
+              {toast.type === 'success' && <CheckCircle size={16} weight="duotone" className="snackIcon ok" />}
+              {toast.type === 'error' && <WarningCircle size={16} weight="duotone" className="snackIcon err" />}
+              {toast.type === 'info' && <Info size={16} weight="duotone" className="snackIcon info" />}
+              <span>{toast.msg}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     )
-  }
+  })()
 
   return (
-    <div className="app">
-      {/* 2-Tier Top Bar */}
-      <TopBar
-        status={status}
-        resolveCurrent={resolveCurrent}
-        projects={projects}
-        currentRepo={repo}
-        activeTimeline={activeTimeline}
-        onSelectProject={path => {
-          setRepo(path)
-          setSelected(null)
-          setActiveTimeline(null)
-          timelineExplicitlySetRef.current = false
-          playSound('click')
-        }}
-        onScanResolve={scanResolve}
-        onSyncResolve={syncFromResolve}
-        onSave={() => {
-          setShowSave(true)
-          playSound('click')
-        }}
-        onSyncGit={doSync}
-        isSyncing={isSyncing}
-        onSwitchBranch={switchBranch}
-        onToggleLeftSidebar={() => setLeftSidebarOpen(prev => !prev)}
-        onToggleRightSidebar={() => setRightSidebarOpen(prev => !prev)}
-        leftSidebarOpen={leftSidebarOpen}
-        rightSidebarOpen={rightSidebarOpen}
-        resolvePopoverOpen={resolvePopoverOpen}
-        setResolvePopoverOpen={setResolvePopoverOpen}
-      />
-
-      {syncStep && <div className="syncbar">{syncStep}</div>}
-      {status?.notice && <div className="syncbar">⚠ {status.notice}</div>}
-      {apiDown && <div className="syncbar">⚠ Can’t reach the helper service — is Get Syncd running? Retrying…</div>}
-
-      <div className="main">
-        {/* Left Sidebar: Timelines & Snapshots */}
-        {leftSidebarOpen && (
-          <HistorySidebar
-            timelines={timelines}
-            activeTimeline={activeTimeline}
-            onSelectTimeline={tlName => {
-              setActiveTimeline(tlName)
-              timelineExplicitlySetRef.current = true
-              playSound('click')
-            }}
-            log={log}
-            selected={selected}
-            onSelectVersion={v => {
-              setSelected(v)
-              playSound('click')
-            }}
-            onCompareVersion={hash => {
-              setCompareBase(hash)
-              playSound('click')
-            }}
-            compareBase={compareBase}
-            onDeleteVersion={v => setShowDelete(v)}
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
-          />
-        )}
-
-        {/* Center Panel: Hero Timeline Canvas & What Changed Inspector */}
-        <section className="detail">
-          <div className="detailInner">
-            {selected ? (
-              <>
-                {/* Visual Multi-Track Timeline Diff Canvas */}
-                <TimelineDiffCanvas
-                  data={diff?.visual_tracks}
-                  mode={diffMode}
-                  onModeChange={setDiffMode}
-                  diffFilter={diffFilter}
-                  activeChangeId={activeChangeId}
-                  playheadS={playheadS}
-                  onPlayheadChange={setPlayheadS}
-                  onSelectClip={(cid, startS) => {
-                    setPlayheadS(startS)
-                    setActiveChangeId(cid)
-                    if (cid !== null) {
-                      document
-                        .querySelector(`[data-change-ids~="${cid}"]`)
-                        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-                    }
-                  }}
-                />
-
-                {/* What Changed Inspector & Delta Summary */}
-                <ChangesInspector
-                  diff={diff}
-                  selected={selected}
-                  log={log}
-                  compareBase={compareBase}
-                  onCompareBaseChange={setCompareBase}
-                  diffFilter={diffFilter}
-                  onDiffFilterChange={setDiffFilter}
-                  activeChangeId={activeChangeId}
-                  onSelectChange={(cid, tcS) => {
-                    setActiveChangeId(cid)
-                    if (tcS != null) setPlayheadS(tcS)
-                  }}
-                  onPrevChange={() => {
-                    const flat = (diff?.sections || []).flatMap(s => s.entries)
-                    if (!flat.length) return
-                    const cur = flat.findIndex(en => en.change_id === activeChangeId)
-                    const next = cur <= 0 ? flat.length - 1 : cur - 1
-                    const target = flat[next]
-                    if (target.change_id != null) setActiveChangeId(target.change_id)
-                    if (target.timecode_s != null) setPlayheadS(target.timecode_s)
-                  }}
-                  onNextChange={() => {
-                    const flat = (diff?.sections || []).flatMap(s => s.entries)
-                    if (!flat.length) return
-                    const cur = flat.findIndex(en => en.change_id === activeChangeId)
-                    const next = cur < 0 || cur >= flat.length - 1 ? 0 : cur + 1
-                    const target = flat[next]
-                    if (target.change_id != null) setActiveChangeId(target.change_id)
-                    if (target.timecode_s != null) setPlayheadS(target.timecode_s)
-                  }}
-                  onRestore={() => setShowRestore(selected)}
-                  onBranchFromHere={switchBranch}
-                  collapsedTracks={collapsedTracks}
-                  onToggleTrackCollapse={key =>
-                    setCollapsedTracks(prev => ({ ...prev, [key]: !prev[key] }))
-                  }
-                  humanizeWarning={humanizeWarning}
-                  diffError={diffError}
-                />
-              </>
-            ) : (
-              <div className="empty">Select a snapshot on the left</div>
-            )}
-          </div>
-        </section>
-
-        {/* Right Sidebar: Multi-Lane Cut Tree & GitHub Remote */}
-        {rightSidebarOpen && (
-          <CutTreeRail
-            graph={graph}
-            log={log}
-            status={status}
-            selected={selected}
-            activeTimeline={activeTimeline}
-            onSelectVersion={v => {
-              setSelected(v)
-              playSound('click')
-            }}
-            onOpenNewBranch={switchBranch}
-            onSyncRemote={doSync}
-          />
-        )}
-      </div>
-
-      {/* Upgraded Modals */}
-      <Modals
-        showSave={showSave}
-        onCloseSave={() => setShowSave(false)}
-        note={note}
-        setNote={setNote}
-        onConfirmSave={doSave}
-        repo={repo}
-        activeTimeline={activeTimeline}
-        showRestore={showRestore}
-        onCloseRestore={() => setShowRestore(null)}
-        onConfirmRestore={confirmRestore}
-        restoreResult={restoreResult}
-        onResetRestoreResult={() => setRestoreResult(null)}
-        showDelete={showDelete}
-        onCloseDelete={() => setShowDelete(null)}
-        onConfirmDelete={confirmDelete}
-        showBranch={showBranch}
-        onCloseBranch={() => setShowBranch(false)}
-        status={status}
-        branchInput={branchInput}
-        setBranchInput={setBranchInput}
-        onConfirmSwitchBranch={confirmSwitchBranch}
-        newBranch={newBranch}
-        setNewBranch={setNewBranch}
-        onCreateBranch={createBranch}
-        showDeleteBranch={showDeleteBranch}
-        onCloseDeleteBranch={() => setShowDeleteBranch(null)}
-        onConfirmDeleteBranch={confirmDeleteBranch}
-        pendingForceDelete={pendingForceDelete}
-        onClosePendingForceDelete={() => setPendingForceDelete(null)}
-        onConfirmForceDeleteBranch={confirmForceDeleteBranch}
-        showTimelinePicker={showTimelinePicker}
-        onCloseTimelinePicker={() => setShowTimelinePicker(false)}
-        timelines={timelines}
-        onSelectTimelineFromPicker={t => {
-          setActiveTimeline(t)
-          timelineExplicitlySetRef.current = true
-          setShowTimelinePicker(false)
-          playSound('click')
-        }}
-        infoModal={infoModal}
-        onCloseInfoModal={() => setInfoModal(null)}
-        onCopyText={copyText}
-      />
-
-      {toast && <div className={`toast ${toast.type}`}>{toast.msg}</div>}
-    </div>
+    <MotionConfig reducedMotion="user">
+      <IconContext.Provider value={{ weight: 'regular' }}>{appBody}</IconContext.Provider>
+    </MotionConfig>
   )
 }
 
@@ -1201,184 +1311,217 @@ function FirstRunWizard(props: {
   const targetPreview = projName.trim() ? `${defaultRepo}/${projName.trim()}` : `${defaultRepo}/MyProject`
 
   return (
-    <div className="setup">
-      <h1>Get Syncd</h1>
-      <div className="card" style={{ maxWidth: 520 }}>
-        <div className="muted" style={{ fontSize: 12, marginBottom: 12 }}>
-          Step {step + 1} of 5 {createdPath ? `· ${createdPath}` : ''}
+    <main className="setup">
+      <div className="setupBrand">
+        <img src="/getsyncd-icon.png" alt="Get Syncd" className="setupLogo" />
+        <h1>Get Syncd</h1>
+      </div>
+
+      <motion.div
+        className="setupCard wizardCard"
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.28, ease: [0.05, 0.7, 0.1, 1] }}
+      >
+        <div className="wizardProgressWrap">
+          <div className="wizardProgressMeta">
+            <span>{['Overview', 'Resolve', 'Project', 'GitHub Backup', 'Summary'][step]}</span>
+            <span className="monoMeta">
+              {step + 1} / 5
+            </span>
+          </div>
+          <md-linear-progress value={(step + 1) / 5} class="wizardProgressBar" />
         </div>
+
         {step === 0 && (
           <>
             <h3>Version control for your edits</h3>
-            <p className="muted">
-              Every save is a checkpoint of your timeline — see what changed in plain English and jump back to any cut.
-              Your <b style={{ color: 'var(--text)' }}>media never leaves this computer</b>; only the tiny timeline file
-              is versioned.
+            <p className="modalLead">
+              Every save creates a checkpoint of your timeline. Inspect changes in plain English and return to any cut.
+              Your <strong>media never leaves this computer</strong>; only the lightweight timeline file is versioned.
             </p>
             <div className="modalActions">
-              <button
-                type="button"
-                className="ghost"
+              <md-text-button
                 onClick={() => {
                   click('click')
                   onDismiss()
                 }}
               >
                 Skip setup
-              </button>
-              <button type="button" className="saveSnapshotBtn primary big" onClick={() => go(1)}>
+              </md-text-button>
+              <md-filled-button trailing-icon onClick={() => go(1)}>
                 Get started
-              </button>
+                <ArrowRight size={15} slot="icon" />
+              </md-filled-button>
             </div>
           </>
         )}
+
         {step === 1 && (
           <>
-            <h3>Find DaVinci Resolve</h3>
-            {checking && <p className="muted">Checking for a running Resolve…</p>}
+            <h3>Connect DaVinci Resolve</h3>
+            {checking && <p className="modalLead">Checking for a running Resolve instance...</p>}
             {!checking && resolveInfo?.project && (
-              <p>
-                Found project <b style={{ color: 'var(--text)' }}>{resolveInfo.project}</b>
-                {resolveInfo.current_timeline ? ` · timeline ${resolveInfo.current_timeline}` : ''} (
-                {resolveInfo.timelines.length} timeline{resolveInfo.timelines.length === 1 ? '' : 's'}).
-              </p>
+              <div className="detect">
+                <div>
+                  Project: <strong>{resolveInfo.project}</strong>
+                </div>
+                {resolveInfo.current_timeline && (
+                  <div>
+                    Active timeline: <strong>{resolveInfo.current_timeline}</strong>
+                  </div>
+                )}
+                <div>
+                  Timelines detected: <strong>{resolveInfo.timelines.length}</strong>
+                </div>
+              </div>
             )}
             {!checking && !resolveInfo?.project && (
-              <p className="muted">
-                Resolve isn't reachable. Open Resolve with a project, enable Preferences → System → General → External
-                scripting, then check again. You can also continue without it.
+              <p className="modalLead">
+                Resolve is not reachable right now. Open a project in Resolve, enable Preferences &gt; System &gt;
+                General &gt; External scripting, then check again. You can also continue without it.
               </p>
             )}
             <div className="modalActions">
-              <button type="button" className="ghost" onClick={() => go(0)}>
+              <md-text-button onClick={() => go(0)}>
+                <ArrowLeft size={14} slot="icon" />
                 Back
-              </button>
-              <button type="button" className="ghost" onClick={() => checkResolve()}>
-                Check again
-              </button>
-              <button type="button" className="saveSnapshotBtn primary" onClick={() => go(2)}>
-                Continue
-              </button>
+              </md-text-button>
+              <md-outlined-button onClick={() => checkResolve()}>Check again</md-outlined-button>
+              <md-filled-button onClick={() => go(2)}>Continue</md-filled-button>
             </div>
           </>
         )}
+
         {step === 2 && (
           <>
             <h3>Create your first project</h3>
-            <p className="muted">This creates a project folder with its own git history.</p>
-            <label style={{ fontSize: 12, color: 'var(--muted2)' }}>Project name:</label>
-            <input
-              value={projName}
-              onChange={e => setProjName(e.target.value)}
-              placeholder={resolveInfo?.project || 'MyProject'}
-              onKeyDown={e => {
-                if (e.key === 'Enter') createProject()
-              }}
-            />
-            <p className="muted" style={{ fontSize: 11, marginTop: 6 }}>
-              Folder: <code>{targetPreview}</code>
-            </p>
+            <p className="modalLead">This creates a dedicated project folder with its own Git history.</p>
+            <div className="formFieldGroup">
+              <label htmlFor="wizard-proj-name" className="formFieldLabel">
+                Project name
+              </label>
+              <input
+                id="wizard-proj-name"
+                className="m3Input"
+                value={projName}
+                onChange={e => setProjName(e.target.value)}
+                placeholder={resolveInfo?.project || 'MyProject'}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') createProject()
+                }}
+              />
+              <span className="formFieldHelper">
+                Folder: <code>{targetPreview}</code>
+              </span>
+            </div>
             <div className="modalActions">
-              <button type="button" className="ghost" onClick={() => go(1)}>
-                Back
-              </button>
-              <button
-                type="button"
-                className="saveSnapshotBtn primary"
-                disabled={busy}
-                onClick={createProject}
-              >
-                {busy ? 'Creating…' : 'Create project'}
-              </button>
+              <md-text-button onClick={() => go(1)}>Back</md-text-button>
+              <md-filled-button disabled={busy} onClick={createProject}>
+                {busy ? 'Creating...' : 'Create project'}
+              </md-filled-button>
             </div>
           </>
         )}
+
         {step === 3 && (
           <>
-            <h3>Back up to GitHub? (optional)</h3>
-            {!ghStatus && <p className="muted">Checking GitHub CLI…</p>}
+            <h3>Back up to GitHub (optional)</h3>
+            {!ghStatus && <p className="modalLead">Checking GitHub CLI status...</p>}
             {ghStatus && (!ghStatus.has_gh || !ghStatus.authed) && (
-              <p className="muted">
-                {ghStatus.error} You can do this later with <code>gh auth login</code> — local saves work fully offline either way.
+              <p className="modalLead">
+                {ghStatus.error} You can link GitHub later with <code>gh auth login</code>. Local saves work fully
+                offline.
               </p>
             )}
             {ghStatus?.ok && !ghUrl && (
               <>
-                <label style={{ fontSize: 12, color: 'var(--muted2)' }}>Repository name:</label>
-                <input
-                  value={ghName}
-                  onChange={e => setGhName(e.target.value)}
-                  placeholder="my-film"
-                />
-                <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, fontSize: 12 }}>
+                <div className="formFieldGroup">
+                  <label htmlFor="wizard-gh-name" className="formFieldLabel">
+                    Repository name
+                  </label>
                   <input
-                    type="checkbox"
-                    checked={ghPrivate}
-                    onChange={e => setGhPrivate(e.target.checked)}
-                  />{' '}
-                  Private repository
+                    id="wizard-gh-name"
+                    className="m3Input"
+                    value={ghName}
+                    onChange={e => setGhName(e.target.value)}
+                    placeholder="my-film"
+                  />
+                </div>
+                <label className="wizardSwitchRow">
+                  <span>Private repository</span>
+                  <md-switch
+                    selected={ghPrivate}
+                    aria-label="Private repository"
+                    onInput={e => {
+                      const target = e.currentTarget as unknown as { selected: boolean }
+                      setGhPrivate(Boolean(target.selected))
+                    }}
+                    onChange={e => {
+                      const target = e.currentTarget as unknown as { selected: boolean }
+                      setGhPrivate(Boolean(target.selected))
+                    }}
+                  />
                 </label>
               </>
             )}
             {ghUrl && (
-              <p>
-                Created: <b style={{ color: 'var(--text)' }}>{ghUrl}</b> — pushed ✓
-              </p>
+              <div className="autoImportSuccess">
+                <div className="successBadge">
+                  <CheckCircle size={16} weight="duotone" />
+                  <span>Repository created and pushed</span>
+                </div>
+                <p className="modalLead">{ghUrl}</p>
+              </div>
             )}
             <div className="modalActions">
-              <button type="button" className="ghost" onClick={() => go(2)}>
-                Back
-              </button>
+              <md-text-button onClick={() => go(2)}>Back</md-text-button>
               {ghStatus?.ok && !ghUrl && (
-                <button
-                  type="button"
-                  className="saveSnapshotBtn primary"
-                  disabled={busy || !ghName.trim()}
-                  onClick={createGithub}
-                >
-                  {busy ? 'Creating…' : 'Create & push'}
-                </button>
+                <md-filled-button disabled={busy || !ghName.trim()} onClick={createGithub}>
+                  {busy ? 'Creating...' : 'Create & push'}
+                </md-filled-button>
               )}
-              <button
-                type="button"
-                className={ghStatus?.ok && !ghUrl ? 'ghost' : 'saveSnapshotBtn primary'}
-                onClick={() => go(4)}
-              >
-                {ghUrl || !ghStatus?.ok ? 'Continue' : 'Skip'}
-              </button>
+              {ghUrl || !ghStatus?.ok ? (
+                <md-filled-button onClick={() => go(4)}>Continue</md-filled-button>
+              ) : (
+                <md-outlined-button onClick={() => go(4)}>Skip</md-outlined-button>
+              )}
             </div>
           </>
         )}
+
         {step === 4 && (
           <>
-            <h3>Where things live</h3>
+            <h3>Where your files live</h3>
             <div className="detect">
-              <div>Project: <b>{createdPath || targetPreview}</b></div>
-              <div>Timeline: <b>auto-exported on every Save</b></div>
-              <div>Media: <b>stays local, never uploaded</b></div>
-              <p className="muted" style={{ marginTop: 8 }}>
-                Only the small timeline file is versioned. Media paths are absolute — if you move drives, relink in
-                Resolve's Media Pool as usual.
+              <div>
+                Project: <strong>{createdPath || targetPreview}</strong>
+              </div>
+              <div>
+                Timeline: <strong>auto-exported on every Save</strong>
+              </div>
+              <div>
+                Media: <strong>stays local, never uploaded</strong>
+              </div>
+              <p className="muted">
+                Only the small timeline file is versioned. Media paths remain absolute; if you move drives, relink in
+                Resolve&apos;s Media Pool as usual.
               </p>
             </div>
             <div className="modalActions">
-              <button type="button" className="ghost" onClick={() => go(3)}>
-                Back
-              </button>
-              <button
-                type="button"
-                className="saveSnapshotBtn primary big"
+              <md-text-button onClick={() => go(3)}>Back</md-text-button>
+              <md-filled-button
                 onClick={() => {
                   click('success')
                   onDone(createdPath || targetPreview)
                 }}
               >
                 Open Get Syncd
-              </button>
+              </md-filled-button>
             </div>
           </>
         )}
-      </div>
-    </div>
+      </motion.div>
+    </main>
   )
 }

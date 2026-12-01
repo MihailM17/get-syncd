@@ -1,4 +1,19 @@
 import { useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  ArrowCounterClockwise,
+  CaretDown,
+  CaretUp,
+  CheckCircle,
+  Copy,
+  FilmStrip,
+  FloppyDisk,
+  GitBranch,
+  Info,
+  Trash,
+  WarningCircle,
+  X,
+} from '@phosphor-icons/react'
 import type { Status, TimelineInfo, Version } from '../types'
 
 type Props = {
@@ -39,6 +54,17 @@ type Props = {
   infoModal: { title: string; body: string } | null
   onCloseInfoModal: () => void
   onCopyText: (text: string, label: string) => void
+}
+
+const dialogVariants = {
+  hidden: { opacity: 0, scale: 0.94, y: 8 },
+  visible: { opacity: 1, scale: 1, y: 0 },
+  exit: { opacity: 0, scale: 0.95, y: 6 },
+}
+
+const dialogTransition = {
+  duration: 0.2,
+  ease: [0.05, 0.7, 0.1, 1] as const,
 }
 
 export default function Modals({
@@ -88,101 +114,160 @@ export default function Modals({
       : `${repo}/timeline.otio`
 
   return (
-    <>
-      {/* Save Snapshot Modal */}
+    <AnimatePresence>
+      {/* Save Snapshot Dialog */}
       {showSave && (
-        <div className="modalBg" onClick={onCloseSave}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <h3>Save Snapshot</h3>
-            <p className="muted" style={{ fontSize: 12 }}>
-              Captures a snapshot of <b style={{ color: 'var(--text)' }}>{activeTimeline || 'current timeline'}</b>.
+        <motion.div
+          key="save-modal"
+          className="modalBg"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          onClick={onCloseSave}
+        >
+          <motion.div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="save-dialog-title"
+            variants={dialogVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            transition={dialogTransition}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modalHeader">
+              <div className="modalIconBadge primary">
+                <FloppyDisk size={18} weight="duotone" />
+              </div>
+              <h3 id="save-dialog-title">Save Snapshot</h3>
+            </div>
+
+            <p className="modalLead">
+              Captures a checkpoint of <strong>{activeTimeline || 'current timeline'}</strong>.
             </p>
+
             <div className="targetFileBadge" title={activeFilePath}>
-              <span>Target: </span>
+              <span>Target</span>
               <code>{activeFilePath}</code>
             </div>
-            <textarea
-              value={note}
-              onChange={e => setNote(e.target.value)}
-              placeholder="e.g. Color grade pass, trimmed scene 3, audio mix"
-              rows={3}
-              autoFocus
-              onKeyDown={e => {
-                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                  e.preventDefault()
-                  onConfirmSave()
-                }
-              }}
-            />
-            <div className="modalActions">
-              <button type="button" onClick={onCloseSave}>
-                Cancel
-              </button>
-              <button type="button" className="primary" onClick={onConfirmSave}>
-                Save Snapshot
-              </button>
+
+            <div className="formFieldGroup">
+              <label htmlFor="snapshot-note-input" className="formFieldLabel">
+                Snapshot note
+              </label>
+              <textarea
+                id="snapshot-note-input"
+                value={note}
+                onChange={e => setNote(e.target.value)}
+                placeholder="e.g. Color grade pass, trimmed scene 3, audio mix"
+                rows={3}
+                autoFocus
+                onKeyDown={e => {
+                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                    e.preventDefault()
+                    onConfirmSave()
+                  }
+                }}
+              />
+              <span className="formFieldHelper">Press Cmd+Enter or Ctrl+Enter to save immediately.</span>
             </div>
-          </div>
-        </div>
+
+            <div className="modalActions">
+              <md-text-button onClick={onCloseSave}>Cancel</md-text-button>
+              <md-filled-button onClick={onConfirmSave}>Save Snapshot</md-filled-button>
+            </div>
+          </motion.div>
+        </motion.div>
       )}
 
-      {/* Upgraded 2-Step Restore Modal */}
+      {/* 2-Step Restore Dialog */}
       {showRestore && (
-        <div
+        <motion.div
+          key="restore-modal"
           className="modalBg"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
           onClick={() => {
             onResetRestoreResult()
             onCloseRestore()
           }}
         >
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <h3>Restore to DaVinci Resolve</h3>
-            <p>
-              <b>{showRestore.message}</b>
-              <span className="muted"> · {showRestore.short} · {showRestore.date}</span>
-            </p>
+          <motion.div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="restore-dialog-title"
+            variants={dialogVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            transition={dialogTransition}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modalHeader">
+              <div className="modalIconBadge primary">
+                <ArrowCounterClockwise size={18} weight="duotone" />
+              </div>
+              <h3 id="restore-dialog-title">Restore to DaVinci Resolve</h3>
+            </div>
+
+            <div className="modalSummaryChip">
+              <strong>{showRestore.message}</strong>
+              <span className="monoMeta">
+                {showRestore.short} ({showRestore.date})
+              </span>
+            </div>
 
             {!restoreResult ? (
               <>
-                <p className="muted">
-                  Restoring will rewrite the project's timeline to this cut.
+                <p className="modalLead">
+                  Restoring rewrites the project timeline to this cut.
                   {status?.has_changes
                     ? ' A safety snapshot of your unsaved edits will be created automatically first.'
                     : ' You can jump back to your current cut anytime.'}
                 </p>
                 <div className="modalActions">
-                  <button type="button" onClick={onCloseRestore}>
-                    Cancel
-                  </button>
-                  <button type="button" className="primary" onClick={onConfirmRestore}>
-                    Restore Cut
-                  </button>
+                  <md-text-button onClick={onCloseRestore}>Cancel</md-text-button>
+                  <md-filled-button onClick={onConfirmRestore}>Restore Cut</md-filled-button>
                 </div>
               </>
             ) : (
               <div className="restoreResultWrapper">
                 {restoreResult.auto_import ? (
                   <div className="autoImportSuccess">
-                    <div className="successBadge">✓ Auto-imported into Resolve</div>
-                    <p className="muted" style={{ marginTop: 8 }}>
-                      {restoreResult.msg || 'The timeline was loaded directly into your open Resolve project. Switch to Resolve to view it.'}
+                    <div className="successBadge">
+                      <CheckCircle size={16} weight="duotone" />
+                      <span>Auto-imported into Resolve</span>
+                    </div>
+                    <p className="modalLead">
+                      {restoreResult.msg ||
+                        'The timeline was loaded directly into your open Resolve project. Switch to Resolve to view it.'}
                     </p>
                   </div>
                 ) : (
                   <div className="manualImportRequired">
-                    <div className="offlineNotice">Resolve offline or auto-import unavailable</div>
-                    <p className="muted">
+                    <div className="offlineNotice">
+                      <WarningCircle size={15} weight="duotone" />
+                      <span>Resolve offline or auto-import unavailable</span>
+                    </div>
+                    <p className="modalLead">
                       The timeline OTIO file was restored to your project drive:
                     </p>
                     <div className="copyPathBox">
                       <code className="pathCode">{restoreResult.filePath}</code>
-                      <button
-                        type="button"
-                        className="copyBtn"
+                      <md-filled-tonal-button
+                        class="m3-compact-btn"
+                        touch-target="none"
                         onClick={() => onCopyText(restoreResult.filePath, 'Timeline path')}
                       >
+                        <Copy size={13} slot="icon" />
                         Copy Path
-                      </button>
+                      </md-filled-tonal-button>
                     </div>
 
                     <button
@@ -190,308 +275,383 @@ export default function Modals({
                       className="manualToggleBtn"
                       onClick={() => setShowManualInstructions(prev => !prev)}
                     >
-                      {showManualInstructions ? 'Hide instructions ▲' : 'Show Resolve import steps ▼'}
+                      <span>{showManualInstructions ? 'Hide instructions' : 'Show Resolve import steps'}</span>
+                      {showManualInstructions ? <CaretUp size={13} /> : <CaretDown size={13} />}
                     </button>
 
                     {showManualInstructions && (
                       <ol className="manualSteps">
-                        <li>In DaVinci Resolve, go to: <b>File → Import Timeline → OpenTimelineIO</b></li>
-                        <li>Paste or choose: <code>{restoreResult.filePath}</code></li>
-                        <li>Click <b>Open</b> to create the timeline in your project.</li>
+                        <li>
+                          In DaVinci Resolve, open <strong>File &gt; Import Timeline &gt; OpenTimelineIO</strong>.
+                        </li>
+                        <li>
+                          Paste or select <code>{restoreResult.filePath}</code>.
+                        </li>
+                        <li>
+                          Choose <strong>Open</strong> to create the timeline in your project.
+                        </li>
                       </ol>
                     )}
                   </div>
                 )}
 
-                <div className="modalActions" style={{ marginTop: 16 }}>
-                  <button
-                    type="button"
-                    className="primary"
+                <div className="modalActions">
+                  <md-filled-button
                     onClick={() => {
                       onResetRestoreResult()
                       onCloseRestore()
                     }}
                   >
                     Done
-                  </button>
+                  </md-filled-button>
                 </div>
               </div>
             )}
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
 
-      {/* Delete Version Modal */}
+      {/* Delete Snapshot Dialog */}
       {showDelete && (
-        <div className="modalBg" onClick={onCloseDelete}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <h3>Delete Snapshot?</h3>
-            <p>
-              <b>{showDelete.message}</b>
-              <span className="muted"> · {showDelete.short} · {showDelete.date}</span>
-            </p>
-            <p className="muted">
-              This will remove this snapshot from history. Later saves will get new IDs.
+        <motion.div
+          key="delete-modal"
+          className="modalBg"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          onClick={onCloseDelete}
+        >
+          <motion.div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-dialog-title"
+            variants={dialogVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            transition={dialogTransition}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modalHeader">
+              <div className="modalIconBadge danger">
+                <Trash size={18} weight="duotone" />
+              </div>
+              <h3 id="delete-dialog-title">Delete Snapshot?</h3>
+            </div>
+
+            <div className="modalSummaryChip">
+              <strong>{showDelete.message}</strong>
+              <span className="monoMeta">
+                {showDelete.short} ({showDelete.date})
+              </span>
+            </div>
+            <p className="modalLead">
+              This removes the snapshot from history. Subsequent saves will receive new commit IDs.
             </p>
             <div className="modalActions">
-              <button type="button" onClick={onCloseDelete}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="primary"
-                style={{ background: 'var(--red)', color: 'white', borderColor: 'var(--red)' }}
-                onClick={onConfirmDelete}
-              >
+              <md-text-button onClick={onCloseDelete}>Cancel</md-text-button>
+              <md-filled-button class="m3-danger-btn" onClick={onConfirmDelete}>
                 Delete
-              </button>
+              </md-filled-button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
 
-      {/* Branches Modal */}
+      {/* Branches Dialog */}
       {showBranch && !showDeleteBranch && (
-        <div className="modalBg" onClick={onCloseBranch}>
-          <div className="modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 420 }}>
-            <h3>Alternative Cuts & Branches</h3>
-            <p className="muted" style={{ marginBottom: 14 }}>
-              Current cut: <b style={{ color: 'var(--text)' }}>{status?.current_branch || 'main'}</b> ·{' '}
-              {status?.branches?.length || 1} total
+        <motion.div
+          key="branch-modal"
+          className="modalBg"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          onClick={onCloseBranch}
+        >
+          <motion.div
+            className="modal modalWide"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="branch-dialog-title"
+            variants={dialogVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            transition={dialogTransition}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modalHeader">
+              <div className="modalIconBadge primary">
+                <GitBranch size={18} weight="duotone" />
+              </div>
+              <h3 id="branch-dialog-title">Alternative Cuts &amp; Branches</h3>
+            </div>
+
+            <p className="modalLead">
+              Current cut: <strong>{status?.current_branch || 'main'}</strong> ({status?.branches?.length || 1} total)
             </p>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-              <select
-                value={branchInput}
-                onChange={e => setBranchInput(e.target.value)}
-                style={{
-                  flex: 1,
-                  background: 'var(--bg)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text)',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-card)',
-                  fontSize: 13,
-                }}
-              >
-                {(status?.branches || ['main']).map(b => (
-                  <option key={b} value={b}>
-                    {b}
-                    {b === status?.current_branch ? ' — current' : ''}
-                  </option>
-                ))}
-              </select>
-              <button type="button" className="primary" onClick={onConfirmSwitchBranch}>
-                Switch
-              </button>
+
+            <div className="formFieldGroup">
+              <label htmlFor="switch-branch-select" className="formFieldLabel">
+                Switch active cut
+              </label>
+              <div className="inlineFieldRow">
+                <select
+                  id="switch-branch-select"
+                  className="m3Select"
+                  value={branchInput}
+                  onChange={e => setBranchInput(e.target.value)}
+                >
+                  {(status?.branches || ['main']).map(b => (
+                    <option key={b} value={b}>
+                      {b}
+                      {b === status?.current_branch ? ' (current)' : ''}
+                    </option>
+                  ))}
+                </select>
+                <md-filled-button onClick={onConfirmSwitchBranch}>Switch</md-filled-button>
+              </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-              <input
-                value={newBranch}
-                onChange={e => setNewBranch(e.target.value)}
-                placeholder="new-cut-name (e.g. director-cut)"
-                style={{
-                  flex: 1,
-                  background: 'var(--bg)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text)',
-                  padding: '9px 12px',
-                  borderRadius: 'var(--radius-card)',
-                  fontSize: 13,
-                }}
-                onKeyDown={e => e.key === 'Enter' && onCreateBranch()}
-              />
-              <button type="button" className="ghost" onClick={onCreateBranch}>
-                Create
-              </button>
+
+            <div className="formFieldGroup">
+              <label htmlFor="new-branch-input" className="formFieldLabel">
+                Create a new cut branch
+              </label>
+              <div className="inlineFieldRow">
+                <input
+                  id="new-branch-input"
+                  className="m3Input"
+                  value={newBranch}
+                  onChange={e => setNewBranch(e.target.value)}
+                  placeholder="director-cut"
+                  onKeyDown={e => e.key === 'Enter' && onCreateBranch()}
+                />
+                <md-filled-tonal-button onClick={onCreateBranch}>Create</md-filled-tonal-button>
+              </div>
             </div>
+
             {(status?.branches || []).filter(b => b !== status?.current_branch).length > 0 && (
-              <div style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
-                <div style={{ fontSize: 11, color: 'var(--muted2)', marginBottom: 8, fontWeight: 600 }}>
-                  Delete Alternative Cuts
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+              <div className="deleteBranchesBlock">
+                <md-divider />
+                <div className="deleteBranchesTitle">Remove alternative cuts</div>
+                <div className="branchPillList">
                   {(status?.branches || [])
                     .filter(b => b !== status?.current_branch)
                     .map(b => (
                       <button
                         key={b}
                         type="button"
+                        className="branchDeleteChip"
                         onClick={() => onConfirmDeleteBranch(b)}
-                        style={{
-                          background: 'transparent',
-                          border: '1px solid var(--border)',
-                          color: 'var(--muted)',
-                          padding: '5px 10px',
-                          borderRadius: 'var(--radius-pill)',
-                          fontSize: 12,
-                          cursor: 'pointer',
-                        }}
                       >
-                        {b} ×
+                        <md-ripple />
+                        <span>{b}</span>
+                        <X size={12} />
                       </button>
                     ))}
                 </div>
               </div>
             )}
-            <div className="modalActions" style={{ marginTop: 16 }}>
-              <button type="button" onClick={onCloseBranch}>
-                Close
-              </button>
+
+            <div className="modalActions">
+              <md-text-button onClick={onCloseBranch}>Close</md-text-button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
 
-      {/* Delete Branch Modal */}
+      {/* Delete Branch Dialog */}
       {showDeleteBranch && !pendingForceDelete && (
-        <div className="modalBg" onClick={onCloseDeleteBranch}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <h3>Delete cut “{showDeleteBranch}”?</h3>
-            <p className="muted">
-              This removes the branch reference. Commits stay in other branches, but if “{showDeleteBranch}”
-              isn’t merged into “{status?.current_branch}”, those commits become unreferenced.
+        <motion.div
+          key="delete-branch-modal"
+          className="modalBg"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          onClick={onCloseDeleteBranch}
+        >
+          <motion.div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            variants={dialogVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            transition={dialogTransition}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modalHeader">
+              <div className="modalIconBadge danger">
+                <Trash size={18} weight="duotone" />
+              </div>
+              <h3>Delete cut &ldquo;{showDeleteBranch}&rdquo;?</h3>
+            </div>
+            <p className="modalLead">
+              This removes the branch reference. If &ldquo;{showDeleteBranch}&rdquo; is not merged into &ldquo;
+              {status?.current_branch}&rdquo;, its commits become unreferenced.
             </p>
             <div className="modalActions">
-              <button type="button" onClick={onCloseDeleteBranch}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="primary"
-                style={{ background: 'var(--red)', borderColor: 'var(--red)' }}
-                onClick={() => onConfirmDeleteBranch(showDeleteBranch)}
-              >
+              <md-text-button onClick={onCloseDeleteBranch}>Cancel</md-text-button>
+              <md-filled-button class="m3-danger-btn" onClick={() => onConfirmDeleteBranch(showDeleteBranch)}>
                 Delete cut
-              </button>
+              </md-filled-button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
 
-      {/* Force Delete Branch Modal */}
+      {/* Force Delete Branch Dialog */}
       {pendingForceDelete && (
-        <div className="modalBg" onClick={onClosePendingForceDelete}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <h3>Force delete “{pendingForceDelete}”?</h3>
-            <p className="muted">
-              Cut “{pendingForceDelete}” is not fully merged. Force deleting will orphan its saves.
+        <motion.div
+          key="force-delete-modal"
+          className="modalBg"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          onClick={onClosePendingForceDelete}
+        >
+          <motion.div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            variants={dialogVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            transition={dialogTransition}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modalHeader">
+              <div className="modalIconBadge danger">
+                <WarningCircle size={18} weight="duotone" />
+              </div>
+              <h3>Force delete &ldquo;{pendingForceDelete}&rdquo;?</h3>
+            </div>
+            <p className="modalLead">
+              Cut &ldquo;{pendingForceDelete}&rdquo; is not fully merged. Force deleting will orphan its saves.
             </p>
             <div className="modalActions">
-              <button type="button" onClick={onClosePendingForceDelete}>
-                Cancel
-              </button>
-              <button
-                type="button"
-                className="primary"
-                style={{ background: 'var(--red)', borderColor: 'var(--red)' }}
+              <md-text-button onClick={onClosePendingForceDelete}>Cancel</md-text-button>
+              <md-filled-button
+                class="m3-danger-btn"
                 onClick={() => onConfirmForceDeleteBranch(pendingForceDelete)}
               >
                 Force Delete
-              </button>
+              </md-filled-button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
 
-      {/* Timeline Picker Modal */}
+      {/* Timeline Picker Dialog */}
       {showTimelinePicker && (
-        <div className="modalBg" onClick={onCloseTimelinePicker}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <h3>Switch Active Timeline</h3>
-            <p className="muted">
-              Current Resolve timeline:{' '}
-              <b style={{ color: 'var(--text)' }}>
-                {status?.current_timeline || activeTimeline || 'None'}
-              </b>
+        <motion.div
+          key="timeline-picker-modal"
+          className="modalBg"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          onClick={onCloseTimelinePicker}
+        >
+          <motion.div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            variants={dialogVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            transition={dialogTransition}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modalHeader">
+              <div className="modalIconBadge primary">
+                <FilmStrip size={18} weight="duotone" />
+              </div>
+              <h3>Switch Active Timeline</h3>
+            </div>
+            <p className="modalLead">
+              Current Resolve timeline: <strong>{status?.current_timeline || activeTimeline || 'None'}</strong>
             </p>
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-                marginTop: 14,
-                maxHeight: 280,
-                overflow: 'auto',
-              }}
-            >
+
+            <div className="timelinePickerList">
               <button
                 type="button"
+                className={`timelinePickerItem ${!activeTimeline ? 'active' : ''}`}
                 onClick={() => onSelectTimelineFromPicker(null)}
-                style={{
-                  textAlign: 'left',
-                  padding: '10px 12px',
-                  borderRadius: 'var(--radius-card)',
-                  border: !activeTimeline ? '1px solid var(--orange)' : '1px solid var(--border)',
-                  background: !activeTimeline ? 'var(--orange-soft)' : 'var(--panel2)',
-                  color: !activeTimeline ? 'var(--orange)' : 'var(--text)',
-                  fontWeight: !activeTimeline ? 700 : 500,
-                  cursor: 'pointer',
-                }}
               >
-                All Timelines · {timelines.length} total
+                <md-ripple />
+                <span>All Timelines ({timelines.length})</span>
               </button>
 
               {timelines.map(t => (
                 <button
                   key={t.name}
                   type="button"
+                  className={`timelinePickerItem ${activeTimeline === t.name ? 'active' : ''}`}
                   onClick={() => onSelectTimelineFromPicker(t.name)}
-                  style={{
-                    textAlign: 'left',
-                    padding: '10px 12px',
-                    borderRadius: 'var(--radius-card)',
-                    border: activeTimeline === t.name ? '1px solid var(--orange)' : '1px solid var(--border)',
-                    background: activeTimeline === t.name ? 'var(--orange-soft)' : t.has_changes ? 'var(--yellow-soft)' : 'var(--panel2)',
-                    color: activeTimeline === t.name ? 'var(--orange)' : t.has_changes ? 'var(--yellow)' : 'var(--text)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    cursor: 'pointer',
-                  }}
                 >
-                  <span style={{ fontWeight: activeTimeline === t.name ? 700 : 500 }}>
+                  <md-ripple />
+                  <span className="timelinePickerName">
                     {t.name}
-                    {t.name === status?.current_timeline ? ' · active in Resolve' : ''}
+                    {t.name === status?.current_timeline ? ' (active in Resolve)' : ''}
                   </span>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      color: t.has_changes ? 'var(--orange)' : 'var(--muted)',
-                      background: t.has_changes ? 'var(--orange-soft)' : 'transparent',
-                      padding: t.has_changes ? '2px 6px' : '0',
-                      borderRadius: 999,
-                    }}
-                  >
-                    {t.has_changes ? '● unsaved' : 'up to date'}
+                  <span className={`timelinePickerStatus ${t.has_changes ? 'dirty' : ''}`}>
+                    {t.has_changes ? 'unsaved' : 'up to date'}
                   </span>
                 </button>
               ))}
             </div>
+
             <div className="modalActions">
-              <button type="button" onClick={onCloseTimelinePicker}>
-                Close
-              </button>
+              <md-text-button onClick={onCloseTimelinePicker}>Close</md-text-button>
             </div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
 
-      {/* Info Modal */}
+      {/* Info Dialog */}
       {infoModal && (
-        <div className="modalBg" onClick={onCloseInfoModal}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <h3>{infoModal.title}</h3>
-            <p className="muted" style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
-              {infoModal.body}
-            </p>
-            <div className="modalActions">
-              <button type="button" className="primary" onClick={onCloseInfoModal}>
-                OK
-              </button>
+        <motion.div
+          key="info-modal"
+          className="modalBg"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          onClick={onCloseInfoModal}
+        >
+          <motion.div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            variants={dialogVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            transition={dialogTransition}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modalHeader">
+              <div className="modalIconBadge primary">
+                <Info size={18} weight="duotone" />
+              </div>
+              <h3>{infoModal.title}</h3>
             </div>
-          </div>
-        </div>
+            <p className="modalLead modalPreWrap">{infoModal.body}</p>
+            <div className="modalActions">
+              <md-filled-button onClick={onCloseInfoModal}>OK</md-filled-button>
+            </div>
+          </motion.div>
+        </motion.div>
       )}
-    </>
+    </AnimatePresence>
   )
 }

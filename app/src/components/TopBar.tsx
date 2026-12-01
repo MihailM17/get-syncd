@@ -1,3 +1,17 @@
+import { AnimatePresence, motion } from 'motion/react'
+import {
+  ArrowsClockwise,
+  ArrowsLeftRight,
+  CaretDown,
+  CheckCircle,
+  FloppyDisk,
+  GitBranch,
+  HardDrive,
+  Moon,
+  Plus,
+  SidebarSimple,
+  Sun,
+} from '@phosphor-icons/react'
 import type { ResolveCurrent, Status } from '../types'
 
 type Props = {
@@ -12,6 +26,7 @@ type Props = {
   onSave: () => void
   onSyncGit: () => void
   isSyncing: boolean
+  isBusy: boolean
   onSwitchBranch: () => void
   onToggleLeftSidebar: () => void
   onToggleRightSidebar: () => void
@@ -19,6 +34,8 @@ type Props = {
   rightSidebarOpen: boolean
   resolvePopoverOpen: boolean
   setResolvePopoverOpen: (open: boolean | ((prev: boolean) => boolean)) => void
+  theme: 'dark' | 'light'
+  onToggleTheme: () => void
 }
 
 export default function TopBar({
@@ -33,6 +50,7 @@ export default function TopBar({
   onSave,
   onSyncGit,
   isSyncing,
+  isBusy,
   onSwitchBranch,
   onToggleLeftSidebar,
   onToggleRightSidebar,
@@ -40,29 +58,28 @@ export default function TopBar({
   rightSidebarOpen,
   resolvePopoverOpen,
   setResolvePopoverOpen,
+  theme,
+  onToggleTheme,
 }: Props) {
-  const currentProjectName = projects.find(p => p.path === currentRepo)?.name || currentRepo.split('/').pop() || 'Project'
+  const currentProjectName =
+    projects.find(p => p.path === currentRepo)?.name || currentRepo.split('/').pop() || 'Project'
   const isResolveConnected = Boolean(resolveCurrent?.ok && resolveCurrent?.project)
   const changedTimelines = status?.timelines?.filter(t => t.has_changes) || []
   const hasChanges = status?.has_changes || changedTimelines.length > 0
 
   return (
     <header className="topBarContainer">
-      {/* Tier 1: 48px Header */}
+      {/* Tier 1: Material 3 Top App Bar */}
       <div className="topTier1">
         <div className="topTier1Left">
-          <button
-            type="button"
-            className="iconToggleBtn"
+          <md-icon-button
+            class={`m3-nav-toggle ${leftSidebarOpen ? 'is-open' : ''}`}
             onClick={onToggleLeftSidebar}
             title={leftSidebarOpen ? 'Hide History' : 'Show History'}
             aria-label="Toggle History Sidebar"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <line x1="9" y1="3" x2="9" y2="21" />
-            </svg>
-          </button>
+            <SidebarSimple size={18} weight={leftSidebarOpen ? 'duotone' : 'regular'} />
+          </md-icon-button>
 
           <div className="brandGroup">
             <img src="/getsyncd-icon.png" alt="Get Syncd" className="brandLogo" />
@@ -71,80 +88,84 @@ export default function TopBar({
 
           <button
             type="button"
-            className="branchPill"
+            className="m3-tonal-pill branchPill"
             onClick={onSwitchBranch}
             title="Switch or create cut branch"
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M6 3v12" />
-              <circle cx="18" cy="6" r="3" />
-              <circle cx="6" cy="18" r="3" />
-              <path d="M18 9a9 9 0 0 1-9 9" />
-            </svg>
+            <md-ripple />
+            <GitBranch size={14} />
             <span>{status?.current_branch || 'main'}</span>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+            <CaretDown size={12} className="pillCaret" />
           </button>
 
-          {/* Live Resolve Status Pill */}
+          {/* Live Resolve Status Chip */}
           <div className="resolveStatusWrapper">
             <button
               type="button"
-              className={`resolveStatusPill ${isResolveConnected ? 'online' : 'offline'}`}
+              className={`m3-tonal-pill resolveStatusPill ${isResolveConnected ? 'online' : 'offline'}`}
               onClick={() => setResolvePopoverOpen(prev => !prev)}
-              title="Click to view DaVinci Resolve connection status"
+              title="Inspect DaVinci Resolve connection status"
             >
+              <md-ripple />
               <span className="statusDot" />
               <span className="resolveStatusLabel">
-                {isResolveConnected ? `Resolve · ${resolveCurrent?.project}` : 'Resolve offline'}
+                {isResolveConnected ? `Resolve: ${resolveCurrent?.project}` : 'Resolve offline'}
               </span>
             </button>
 
-            {resolvePopoverOpen && (
-              <div className="resolvePopover">
-                <div className="resolvePopoverHeader">
-                  <span className="resolvePopoverTitle">DaVinci Resolve Connection</span>
-                  <span className={`resolveStatusBadge ${isResolveConnected ? 'online' : 'offline'}`}>
-                    {isResolveConnected ? 'Connected' : 'Offline'}
-                  </span>
-                </div>
-                <div className="resolvePopoverBody">
-                  {isResolveConnected ? (
-                    <>
-                      <div className="resolveRow">
-                        <span className="resolveKey">Project:</span>
-                        <span className="resolveVal">{resolveCurrent?.project}</span>
+            <AnimatePresence>
+              {resolvePopoverOpen && (
+                <motion.div
+                  className="resolvePopover"
+                  initial={{ opacity: 0, y: -6, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.97 }}
+                  transition={{ duration: 0.18, ease: [0.05, 0.7, 0.1, 1] }}
+                >
+                  <div className="resolvePopoverHeader">
+                    <span className="resolvePopoverTitle">DaVinci Resolve</span>
+                    <span className={`resolveStatusBadge ${isResolveConnected ? 'online' : 'offline'}`}>
+                      {isResolveConnected ? 'Connected' : 'Offline'}
+                    </span>
+                  </div>
+                  <div className="resolvePopoverBody">
+                    {isResolveConnected ? (
+                      <>
+                        <div className="resolveRow">
+                          <span className="resolveKey">Project</span>
+                          <span className="resolveVal">{resolveCurrent?.project}</span>
+                        </div>
+                        <div className="resolveRow">
+                          <span className="resolveKey">Active timeline</span>
+                          <span className="resolveVal">{resolveCurrent?.current_timeline || 'None'}</span>
+                        </div>
+                        <div className="resolveRow">
+                          <span className="resolveKey">Timelines</span>
+                          <span className="resolveVal monoNum">{resolveCurrent?.timelines.length || 0}</span>
+                        </div>
+                      </>
+                    ) : (
+                      <div className="resolveOfflineMsg">
+                        Resolve scripting API is not reachable. Open a project in Resolve and enable Preferences &gt;
+                        System &gt; General &gt; External scripting.
                       </div>
-                      <div className="resolveRow">
-                        <span className="resolveKey">Active Timeline:</span>
-                        <span className="resolveVal">{resolveCurrent?.current_timeline || 'None'}</span>
-                      </div>
-                      <div className="resolveRow">
-                        <span className="resolveKey">Timelines in Project:</span>
-                        <span className="resolveVal">{resolveCurrent?.timelines.length || 0}</span>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="resolveOfflineMsg">
-                      Resolve scripting API not reachable. Open Resolve with a project and ensure Preferences → System → General → External scripting is enabled.
-                    </div>
-                  )}
-                </div>
-                <div className="resolvePopoverActions">
-                  <button
-                    type="button"
-                    className="ghost small"
-                    onClick={() => {
-                      setResolvePopoverOpen(false)
-                      onScanResolve()
-                    }}
-                  >
-                    + Scan Resolve Projects
-                  </button>
-                </div>
-              </div>
-            )}
+                    )}
+                  </div>
+                  <md-divider class="popoverDivider" />
+                  <div className="resolvePopoverActions">
+                    <md-text-button
+                      onClick={() => {
+                        setResolvePopoverOpen(false)
+                        onScanResolve()
+                      }}
+                    >
+                      <Plus size={14} slot="icon" />
+                      Scan Resolve projects
+                    </md-text-button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
@@ -152,106 +173,117 @@ export default function TopBar({
           {hasChanges ? (
             <span className="statusChanged">
               <span className="dotAmber" />
-              {changedTimelines.length > 0
-                ? `${changedTimelines.length} timeline${changedTimelines.length > 1 ? 's' : ''} changed`
-                : 'Unsaved edits'}
+              <span>
+                {changedTimelines.length > 0
+                  ? `${changedTimelines.length} timeline${changedTimelines.length > 1 ? 's' : ''} changed`
+                  : 'Unsaved edits'}
+              </span>
             </span>
           ) : (
             <span className="statusUpToDate">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
+              <CheckCircle size={15} weight="duotone" />
               <span>Up to date</span>
             </span>
           )}
 
-          <button
-            type="button"
-            className="saveSnapshotBtn"
+          <md-filled-button
+            class="m3-save-btn"
             onClick={onSave}
-            title="Save Snapshot (⌘S / Ctrl+S)"
+            title="Save Snapshot (Cmd+S / Ctrl+S)"
           >
-            <span>Save Snapshot</span>
-            <kbd className="keyBadge">⌘S</kbd>
-          </button>
+            <FloppyDisk size={16} slot="icon" />
+            Save Snapshot
+          </md-filled-button>
 
-          <button
-            type="button"
-            className={`syncBtn ${isSyncing ? 'isSyncing' : ''}`}
+          <md-outlined-button
+            class={`m3-sync-btn ${isSyncing ? 'isSyncing' : ''}`}
             onClick={onSyncGit}
-            title="Sync with GitHub Remote"
+            disabled={isSyncing}
+            title="Push snapshots to GitHub remote"
           >
-            <svg
-              className={isSyncing ? 'spin' : ''}
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <polyline points="23 4 23 10 17 10" />
-              <polyline points="1 20 1 14 7 14" />
-              <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-            </svg>
-            <span>Sync</span>
-          </button>
+            <ArrowsClockwise size={15} slot="icon" className={isSyncing ? 'spin' : ''} />
+            Sync
+          </md-outlined-button>
 
-          <button
-            type="button"
-            className="iconToggleBtn"
+          <md-icon-button
+            onClick={onToggleTheme}
+            title={theme === 'dark' ? 'Switch to Light Studio theme' : 'Switch to Dark Studio theme'}
+            aria-label="Toggle color theme"
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </md-icon-button>
+
+          <md-icon-button
+            class={`m3-nav-toggle ${rightSidebarOpen ? 'is-open' : ''}`}
             onClick={onToggleRightSidebar}
             title={rightSidebarOpen ? 'Hide Cut Tree' : 'Show Cut Tree'}
             aria-label="Toggle Cut Tree Sidebar"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <line x1="15" y1="3" x2="15" y2="21" />
-            </svg>
-          </button>
+            <SidebarSimple size={18} weight={rightSidebarOpen ? 'duotone' : 'regular'} className="flipH" />
+          </md-icon-button>
         </div>
       </div>
 
-      {/* Tier 2: 38px Project Strip */}
-      <div className="topTier2">
+      {/* Tier 2: Workspace Project Strip */}
+      <nav className="topTier2" aria-label="Projects">
         <div className="topTier2Left">
           <div className="projectTabs">
-            {projects.map(p => (
-              <button
-                key={p.path}
-                type="button"
-                className={`projTab ${currentRepo === p.path ? 'active' : ''}`}
-                onClick={() => onSelectProject(p.path)}
-              >
-                {p.name}
-              </button>
-            ))}
+            {projects.map(p => {
+              const isActive = currentRepo === p.path
+              return (
+                <button
+                  key={p.path}
+                  type="button"
+                  className={`projTab ${isActive ? 'active' : ''}`}
+                  onClick={() => onSelectProject(p.path)}
+                >
+                  <md-ripple />
+                  {isActive && (
+                    <motion.span
+                      layoutId="activeProjectPill"
+                      className="projTabIndicator"
+                      transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                    />
+                  )}
+                  <span className="projTabLabel">{p.name}</span>
+                </button>
+              )
+            })}
             <button
               type="button"
               className="projTab action"
               onClick={onScanResolve}
-              title="Scan DaVinci Resolve library and auto-create project folders"
+              title="Scan DaVinci Resolve library and create project folders"
             >
-              + Scan Resolve
+              <md-ripple />
+              <Plus size={13} />
+              <span>Scan Resolve</span>
             </button>
             <button
               type="button"
               className="projTab action"
               onClick={onSyncResolve}
-              title="Snapshot open Resolve project timeline list"
+              title="Sync timeline list from the open Resolve project"
             >
-              ⇅ Sync Resolve
+              <md-ripple />
+              <ArrowsLeftRight size={13} />
+              <span>Sync Resolve</span>
             </button>
           </div>
         </div>
 
         <div className="topTier2Right">
+          <HardDrive size={13} className="pathIcon" />
           <span className="localPathMonospace">
             ~/GetSyncd/{currentProjectName}
-            {activeTimeline && activeTimeline !== 'timeline' ? ` · timelines/${activeTimeline}.otio` : ''} · Media stays local
+            {activeTimeline && activeTimeline !== 'timeline' ? `/timelines/${activeTimeline}.otio` : ''}
           </span>
+          <span className="localPathBadge">Media stays local</span>
         </div>
-      </div>
+      </nav>
+
+      {/* Material 3 Indeterminate Progress Bar */}
+      {isBusy && <md-linear-progress indeterminate class="topProgressBar" />}
     </header>
   )
 }

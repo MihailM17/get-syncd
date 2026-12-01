@@ -1,4 +1,12 @@
 import { useMemo } from 'react'
+import {
+  FilmStrip,
+  GitDiff,
+  HardDrive,
+  MagnifyingGlass,
+  Trash,
+  X,
+} from '@phosphor-icons/react'
 import type { TimelineInfo, Version } from '../types'
 
 type Props = {
@@ -54,8 +62,8 @@ export default function HistorySidebar({
   }, [filteredLog])
 
   return (
-    <aside className="historySidebar">
-      {/* Timelines Section */}
+    <aside className="historySidebar" aria-label="Timelines and snapshot history">
+      {/* Timelines Navigation Drawer Section */}
       <div className="sidebarSection timelinesSection">
         <div className="sidebarHeaderRow">
           <span className="sidebarTitle">Timelines</span>
@@ -68,6 +76,7 @@ export default function HistorySidebar({
             className={`timelineItemBtn ${activeTimeline === null ? 'active' : ''}`}
             onClick={() => onSelectTimeline(null)}
           >
+            <md-ripple />
             <span className="timelineItemName">All Timelines</span>
             <span className="timelineItemCount">{timelines.length}</span>
           </button>
@@ -79,17 +88,18 @@ export default function HistorySidebar({
               className={`timelineItemBtn ${activeTimeline === t.name ? 'active' : ''} ${t.has_changes ? 'hasChanges' : ''}`}
               onClick={() => onSelectTimeline(t.name)}
             >
+              <md-ripple />
               <div className="timelineItemLeft">
                 {t.has_changes && <span className="dotAmberSmall" title="Unsaved changes in this timeline" />}
                 <span className="timelineItemName">{t.name}</span>
               </div>
-              <span className="timelineItemStatus">
-                {t.has_changes ? 'unsaved' : ''}
-              </span>
+              {t.has_changes && <span className="timelineItemStatus">unsaved</span>}
             </button>
           ))}
         </div>
       </div>
+
+      <md-divider />
 
       {/* Snapshots Section */}
       <div className="sidebarSection snapshotsSection">
@@ -98,22 +108,25 @@ export default function HistorySidebar({
           <span className="snapshotsCount">{filteredLog.length} saves</span>
         </div>
 
-        {/* Filter Input */}
+        {/* Material 3 Search Bar Pill */}
         <div className="snapshotFilterWrapper">
+          <MagnifyingGlass size={14} className="searchFieldIcon" />
           <input
             type="text"
             className="snapshotFilterInput"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search notes, hash, timeline..."
+            aria-label="Filter snapshots"
           />
           {searchQuery && (
             <button
               type="button"
               className="clearSearchBtn"
               onClick={() => setSearchQuery('')}
+              aria-label="Clear search"
             >
-              ×
+              <X size={13} />
             </button>
           )}
         </div>
@@ -130,16 +143,20 @@ export default function HistorySidebar({
                 return (
                   <div
                     key={v.hash}
+                    role="button"
+                    tabIndex={0}
                     className={`row ${isSelected ? 'sel' : ''}`}
                     onClick={() => onSelectVersion(v)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        onSelectVersion(v)
+                      }
+                    }}
                   >
+                    <md-ripple />
                     <div className="thumb">
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <rect x="2" y="2" width="20" height="20" rx="2.18" />
-                        <line x1="7" y1="2" x2="7" y2="22" />
-                        <line x1="17" y1="2" x2="17" y2="22" />
-                        <line x1="2" y1="12" x2="22" y2="12" />
-                      </svg>
+                      <FilmStrip size={15} weight={isSelected ? 'duotone' : 'regular'} />
                     </div>
 
                     <div className="meta">
@@ -151,7 +168,8 @@ export default function HistorySidebar({
                         {v.legacy && <span className="sharedTag">shared</span>}
                       </div>
                       <div className="sub">
-                        <span>{v.date} · {v.short}</span>
+                        <span>{v.date}</span>
+                        <span className="subHash">{v.short}</span>
                       </div>
                     </div>
 
@@ -166,7 +184,8 @@ export default function HistorySidebar({
                             onCompareVersion(v.hash)
                           }}
                         >
-                          {isComparingThis ? 'Comparing' : 'Compare'}
+                          <GitDiff size={12} />
+                          <span>{isComparingThis ? 'Base' : 'Compare'}</span>
                         </button>
                       )}
                       <button
@@ -179,7 +198,7 @@ export default function HistorySidebar({
                           onDeleteVersion(v)
                         }}
                       >
-                        ×
+                        <Trash size={13} />
                       </button>
                     </div>
                   </div>
@@ -190,7 +209,7 @@ export default function HistorySidebar({
 
           {filteredLog.length === 0 && (
             <div className="empty">
-              {searchQuery ? 'No matching snapshots found' : 'No snapshots yet — save one above'}
+              {searchQuery ? 'No matching snapshots found.' : 'No snapshots yet. Save one from the top bar.'}
             </div>
           )}
         </div>
@@ -198,7 +217,8 @@ export default function HistorySidebar({
 
       {/* Footer */}
       <footer className="historySidebarFooter">
-        <span className="privacyNotice">Media stays local · Git versioned</span>
+        <HardDrive size={12} />
+        <span className="privacyNotice">Local media, Git timeline history</span>
       </footer>
     </aside>
   )
